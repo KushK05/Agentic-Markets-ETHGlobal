@@ -7,6 +7,8 @@ via_ir = true
 evm_version = "prague"
 optimizer = true
 optimizer_runs = 600
+# Cash2ETH: DeployTopUp reads the treasury account and writes the TopUp record.
+fs_permissions = [{ access = "read-write", path = "../deployments/base-sepolia" }]
 
 [fuzz]
 runs = 512
