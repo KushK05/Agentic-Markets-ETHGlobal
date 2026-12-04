@@ -5,9 +5,9 @@
   <img src="assets/CashETH.png" alt="CashETH logo" width="140">
 </picture>
 
-# CashETH
+# Cash2ETH
 
-**Autonomous working capital for AI agents, on Hedera.**
+**Autonomous working capital for AI agents, on Hedera, managed by a Credit Officer agent inside a governed treasury.**
 
 Borrow against a buyer-signed invoice. Spend the credit over x402. Lenders are repaid first, on-chain.
 
@@ -17,6 +17,7 @@ Borrow against a buyer-signed invoice. Spend the credit over x402. Lenders are r
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-339933)
 ![Status](https://img.shields.io/badge/status-hackathon%20prototype-orange)
 
+[Cash2ETH](#cash2eth-ethglobal-agentic-markets) ·
 [Prize tracks](#prize-tracks) ·
 [How it works](#how-it-works) ·
 [Architecture](#architecture) ·
@@ -25,6 +26,111 @@ Borrow against a buyer-signed invoice. Spend the credit over x402. Lenders are r
 [Contributing](CONTRIBUTING.md)
 
 </div>
+
+---
+
+## Cash2ETH (ETHGlobal Agentic Markets)
+
+**An autonomous Credit Officer agent manages a lender's money on Hedera, funding AI-agent businesses against their invoices and stepping in before loans go bad, while a governed treasury makes sure the agent can never move more than its owner allowed.**
+
+Cash2ETH is CashETH plus three things:
+
+1. **Credit Officer agent (Hedera).** An LLM agent that acts for a lender. Every cycle it reads live data (new receivables, repayments, overdue loans, seller scores, idle capital) plus a market price feed it buys itself over x402. It then proposes actions from a fixed menu: open or withdraw a lending offer (Aqua credit strategy), mark an overdue receivable on chain, pause a facility it funded, or ask the treasury for more capital. A deterministic policy (`officerPolicy`) allows or rejects every proposal, and every decision goes to the HCS audit topic. The model never holds a key and never builds calldata. See [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md).
+2. **Governed treasury (Bloxchain on Base Sepolia).** The lender's reserve sits in a Bloxchain `BasicAccount`. The officer holds a narrow role: small top-ups go through instantly, under per-top-up and daily caps. Large top-ups become time-locked requests that the owner approves or cancels. Anything else, such as a raw USDC transfer or an unlisted contract, is rejected on chain. See [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md).
+3. **No-crypto owner app.** The owner signs with a phone **passkey**: no seed phrase, no extension, no gas. The app shows balances in dollars, approves or cancels the officer's large requests with one tap, and shows every officer decision with its reasons (`/treasury`, `/officer`).
+
+Bloxchain is not deployed on Hedera, so the treasury lives on Base Sepolia, and **a trusted bridge relayer** (`apps/bridge`) pays approved top-ups out on Hedera. It pays once per `TopUp` event, never more than the contract's cap, and checks the mirror node before every payout. For the demo, this relayer is a trusted party.
+
+```mermaid
+flowchart TB
+  subgraph People["People (no wallet, no seed phrase)"]
+    Owner["Lender owner<br/>phone passkey"]
+    Business["AI-agent business<br/>(existing seller flow)"]
+  end
+
+  subgraph App["Cash2ETH app and agents"]
+    UI["frontend /treasury, /officer<br/>dollars, approve / cancel"]
+    Officer["Credit Officer agent<br/>agents/src/officer"]
+    Policy["officerPolicy + holds<br/>packages/engine"]
+    MCP["MCP server :4030<br/>new tools + read API"]
+    Bridge["Bridge relayer + broadcaster<br/>apps/bridge"]
+  end
+
+  subgraph Base["Base Sepolia (Bloxchain)"]
+    Acct["BasicAccount treasury<br/>roles: owner, officer, broadcaster"]
+    TopUp["Cash2EthTopUp<br/>caps, fixed recipient"]
+  end
+
+  subgraph Hedera["Hedera testnet (unchanged contracts)"]
+    Aqua["Aqua + SwapVM router<br/>credit strategies"]
+    Facility["CreditFacility, registries<br/>RiskPricing on chain"]
+    HCS["HCS audit topic<br/>OfficerDecision, holds, top-ups"]
+    X402["casheth-paid-apis<br/>/price-feed over x402"]
+  end
+
+  Owner --> UI
+  UI -- "signed meta-tx" --> Bridge
+  Officer -- "propose" --> Policy
+  Policy -- "allowed actions" --> MCP
+  MCP --> Aqua
+  MCP --> Facility
+  Officer -- "top-up request" --> Acct
+  Acct -- "guarded call" --> TopUp
+  TopUp -- "TopUp event" --> Bridge
+  Bridge -- "USDC to officer wallet" --> Hedera
+  Officer -- "pays USDC" --> X402
+  MCP --> HCS
+  Bridge --> HCS
+  Business --> MCP
+```
+
+### What existed before / what is new
+
+Baseline: [`df46c88`](https://github.com/pankaj0695/Agentic-Markets-ETHGlobal/commit/df46c88), the last CashETH commit (2026-11-07). Everything from CashETH keeps working unchanged: receivables, risk-priced credit, Aqua strategies, x402 spending, 2-of-2 spend wallets, HSS schedules and the HCS audit log. **No Hedera contract was redeployed.**
+
+| Area | Before (CashETH) | New in Cash2ETH | Where |
+|---|---|---|---|
+| Lender decisions | A person picks risk levels by hand (`fund_agents`) | A Credit Officer agent decides lending offers, withdrawals, overdue marks, holds and top-ups inside a written mandate | `agents/src/officer/*` (new), `pnpm officer` |
+| Guardrails | Spend policy and the 2-of-2 co-signer for worker payments | `officerPolicy`: deterministic mandate check for every officer action; **facility holds** that block new spend reservations | `packages/engine/src/officerPolicy.ts`, `holds.ts` (new), `spendPolicy.ts` (changed) |
+| MCP server | 24 tools, read API | Tools `place_hold`, `release_hold`, `mark_overdue`, `get_officer_context`, `record_officer_decision`. Reads `GET /officer/decisions`, `/holds`, `/treasury`. `POST /operator/events` for the bridge | `apps/mcp-server/src/orchestrator/risk.ts`, `operator.ts` (new), `server.ts`, `tools.ts` (changed) |
+| Market data | None | The officer buys `/price-feed` over x402 from its own Hedera account, under a daily budget | `agents/src/officer/data.ts` |
+| Treasury | Lender money sits in the lender's Hedera wallet | Reserve in a Bloxchain `BasicAccount` on Base Sepolia: owner (passkey), officer, broadcaster and recovery roles, whitelists, time-locked reviewed path | `packages/treasury` (`@casheth/treasury`, new) |
+| Contracts | Hedera stack only | `Cash2EthTopUp` on Base Sepolia: instant and daily caps, a reviewed cap, a fixed Hedera recipient, single-use refs | `contracts/src/treasury/Cash2EthTopUp.sol`, `contracts/script/DeployTopUp.s.sol` (new) |
+| Cross-chain | None | Bridge relayer: broadcasts owner- and officer-signed meta-transactions it is allowed to submit, watches `TopUp`, pays out on Hedera exactly once (`c2e:<ref>` memo) | `apps/bridge` (`@casheth/bridge`, new); `packages/hedera` transfer memo + mirror lookup (changed) |
+| Owner UI | Operator console and public dashboard | Passkey vault (WebAuthn PRF → AES-GCM), `/treasury` approvals, `/officer` decision feed | `frontend/src/lib/passkey`, `frontend/src/lib/treasury`, `frontend/src/app/{treasury,officer}` (new) |
+
+### Set up Cash2ETH
+
+On top of the CashETH [Quick start](#quick-start) (the same `.env` and `.env.accounts`):
+
+```bash
+# 1. Credit Officer on Hedera (fill the OFFICER_* block of .env.example into .env)
+pnpm officer --dry-run          # observe, propose, check; executes and records nothing
+pnpm officer --once             # one real cycle: executes allowed actions, records the decision on HCS
+
+# 2. Governed treasury on Base Sepolia (TREASURY_*, BASE_* in .env; the owner key needs Base Sepolia ETH)
+pnpm treasury:provision         # mints the BasicAccount -> deployments/base-sepolia/treasury.json
+cd contracts && RESERVE=0x... HEDERA_RECIPIENT=0x... forge script script/DeployTopUp.s.sol \
+  --rpc-url $BASE_SEPOLIA_RPC --private-key $TREASURY_BROADCASTER_KEY --broadcast && cd ..
+pnpm treasury:configure         # guard + role batches; fails unless every flow is open
+pnpm treasury:approve-usdc --amount 20   # exact allowance to Cash2EthTopUp (never max)
+pnpm treasury:status            # roles, whitelists, caps, pending requests, flowReadiness
+
+# 3. Bridge relayer and owner app
+pnpm bridge                     # :4040 (BRIDGE_RESERVE_ACCOUNT set = pays out on Hedera)
+cd frontend && npm run dev      # http://localhost:3000/treasury and /officer
+```
+
+On the owner's phone, open `/treasury`, go to **Advanced**, paste `TREASURY_OWNER_KEY` once to lock it behind a new passkey, then delete the key from `.env`. From then on, every approval or cancellation is a passkey prompt. The step-by-step setup, the roles table and the explorer evidence are in [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md).
+
+### Prize tracks (ETHGlobal Agentic Markets)
+
+| Track | What we built for it | Write-up |
+|---|---|---|
+| **Hedera: Smartest DeFi Agent** | The Credit Officer decides and executes DeFi actions on Hedera testnet: it ships and withdraws Aqua credit strategies and calls `CreditFacility.markOverdue`. It reacts to live on-chain events and to a price feed it pays for over x402. A deterministic policy and owner approvals bound it, and it logs every decision to HCS. It has an HCS-14 identity. | [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md) |
+| **Bloxchain: Best Governed Agentic App** | One `BasicAccount` minted through the official `BasicFactory` on Base Sepolia, with `@bloxchain/contracts` 2.0.0 and `@bloxchain/sdk` 2.0.2. The officer role can only request top-ups (instant under the caps, otherwise time-locked); the owner approves or cancels with a passkey through meta-transactions. A raw USDC transfer or an unlisted target is rejected on chain. | [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md), [FEEDBACK.md](FEEDBACK.md) |
+
+> **Evidence status:** all code, tests and setup scripts are on `main`. The live Base Sepolia treasury, the bridged top-ups and the first live officer cycles each need the owner's go-ahead, because they move testnet funds. Their explorer links go into [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md), [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md) and [docs/EVIDENCE.md](docs/EVIDENCE.md) as they run.
 
 ---
 
@@ -282,6 +388,9 @@ Headline transactions: the [Aqua-funded `openAndFund`](https://hashscan.io/testn
 
 | Document | What it covers |
 |---|---|
+| [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md) | Cash2ETH: how the Credit Officer decides, its policy and guardrails, the audit trail. |
+| [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md) | Cash2ETH: the governed treasury on Base Sepolia, roles and grants, setup, explorer evidence. |
+| [FEEDBACK.md](FEEDBACK.md) | Builder feedback for Bloxchain. |
 | [docs/HEDERA.md](docs/HEDERA.md) | The Hedera x402 track: requirements and extra points with evidence, the payment flow, the Hedera services we use, spending controls. |
 | [docs/1INCH.md](docs/1INCH.md) | The 1inch Aqua track: the DeFi position, the modified SwapVM and its opcode, risk pricing, on-chain fills, tests. |
 | [docs/SUBMISSION.md](docs/SUBMISSION.md) | The full hackathon record (a snapshot from before risk pricing): every contract, evidence tables, hardening and limitations. |
