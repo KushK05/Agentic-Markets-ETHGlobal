@@ -1,0 +1,28 @@
+{
+  "name": "@casheth/treasury",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "treasury:provision": "tsx src/bin/provision.ts",
+    "treasury:configure": "tsx src/bin/configure.ts",
+    "treasury:status": "tsx src/bin/status.ts",
+    "treasury:approve-usdc": "tsx src/bin/approveUsdc.ts"
+  },
+  "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
+    "@casheth/shared": "workspace:*",
+    "viem": "2.57.16"
+  }
+}
