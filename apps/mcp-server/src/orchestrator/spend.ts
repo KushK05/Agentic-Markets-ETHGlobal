@@ -90,6 +90,7 @@ export async function reserveSpend(o: Orchestrator, caller: Caller, input: Reser
     now,
     facilityActive: info.status === FACILITY_ACTIVE && now < info.dueDate,
     paused,
+    onHold: o.holds.isHeld(id, Number(now)),
   });
   if (!verdict.ok) return rejected(verdict.code, "engine", `the spend policy rejected ${amount} units: ${verdict.code}`);
   if (busy !== ZERO_HASH) return rejected("WALLET_BUSY", "engine", `spend wallet ${spendWallet} already has open reservation ${busy}`);

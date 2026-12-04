@@ -22,7 +22,21 @@ export type AuditType =
   /** An LLM-driven agent called a tool (`agents/src/llm`): the audit trail of what the model did. */
   | "LlmToolCall"
   | "LlmRunFinished"
-  | "InvoiceDocumentStored";
+  | "InvoiceDocumentStored"
+  /** Cash2ETH: a lender's spending hold on a facility it funded, and its release. */
+  | "HoldPlaced"
+  | "HoldReleased"
+  /** Cash2ETH: `CreditFacility.markOverdue` sent through the MCP server. */
+  | "MarkedOverdue"
+  /** Cash2ETH: one credit officer cycle (HCS carries counts, tx hashes and the rationale hash, never the text). */
+  | "OfficerDecision"
+  /** Cash2ETH: the officer bought paid data over x402. */
+  | "DataPurchased"
+  /** Cash2ETH treasury (Bloxchain on Base Sepolia) and its bridge to Hedera. */
+  | "TreasuryTopUpRequested"
+  | "TreasuryTopUpApproved"
+  | "TreasuryTopUpCancelled"
+  | "TreasuryTopUpBridged";
 
 export type AuditEvent = {
   v: 1;

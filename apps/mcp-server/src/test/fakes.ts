@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AquaAddresses, LenderStrategy, Plan, SolveInput } from "@casheth/aqua";
-import { EventStore, IdempotencyLedger } from "@casheth/engine";
+import { EventStore, HoldStore, IdempotencyLedger } from "@casheth/engine";
 import type { DecodedKey } from "@casheth/hedera";
 import { computeReceivableId, ReceivableRegistryAbi } from "@casheth/shared";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from "jose";
@@ -25,8 +25,10 @@ import type {
   FundPlan,
   FundResult,
   KyaAgent,
+  LenderPosition,
   LenderYield,
   Orchestrator,
+  PositionView,
   PaymentRequirements,
   ReceivableView,
   Reputation,
@@ -136,8 +138,10 @@ export class FakeChain implements ChainPort {
   async makers() {
     return [] as Address[];
   }
-  async position() {
-    return { principal: 0n, aprBps: 0, start: 0n, paidPrincipal: 0n, paidFee: 0n };
+  /** Positions keyed by `id:maker` (lower case). */
+  positions = new Map<string, PositionView>();
+  async position(id: Hex, maker: Address): Promise<PositionView> {
+    return this.positions.get(k(id, maker)) ?? { principal: 0n, aprBps: 0, start: 0n, paidPrincipal: 0n, paidFee: 0n };
   }
   async available() {
     return this.available_;
@@ -326,6 +330,7 @@ export class FakeSpendWallets implements SpendWalletPort {
 export class FakeStats implements StatsProvider {
   agents: AgentStats[] = [];
   lenders: LenderYield[] = [];
+  positions: LenderPosition[] = [];
   async listAgents() {
     return this.agents;
   }
@@ -341,6 +346,9 @@ export class FakeStats implements StatsProvider {
     const l = this.lenders.find((x) => x.address.toLowerCase() === address.toLowerCase());
     if (!l) throw new ToolError("NOT_FOUND", "unknown lender");
     return l;
+  }
+  async lenderPositions(address: Address) {
+    return this.positions.filter((p) => p.maker.toLowerCase() === address.toLowerCase());
   }
 }
 
@@ -385,6 +393,7 @@ export function fakeOrchestrator(): TestOrchestrator {
     identity: { uaid: async (p) => `uaid:aid:test;uid=${p.accountId}` },
     events: new EventStore(join(dir, "events.jsonl")),
     idempotency: new IdempotencyLedger(join(dir, "idempotency.json")),
+    holds: new HoldStore(),
     pending: new PendingStore(),
     invoices: new InvoiceStore(join(dir, "invoices")),
     extractor: createInvoiceExtractor(),
@@ -447,9 +456,10 @@ export const OAUTH_METADATA = {
   response_types_supported: ["code"],
 };
 
-export async function testApp(o: Orchestrator = fakeOrchestrator()) {
+export async function testApp(o: Orchestrator = fakeOrchestrator(), extra: { treasuryStatus?: () => Promise<unknown> } = {}) {
   const issuer = await testIssuer();
   const app = createMcpApp({
+    ...extra,
     orchestrator: o,
     resource: RESOURCE,
     oauthMetadata: OAUTH_METADATA,

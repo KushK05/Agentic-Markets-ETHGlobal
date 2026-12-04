@@ -4,7 +4,7 @@
  * `@casheth/aqua` and `@casheth/hedera`.
  */
 import type { AquaAddresses, CreditArgs, LenderStrategy, Plan, RiskSlab, ShipResult, SolveInput } from "@casheth/aqua";
-import type { EventStore, IdempotencyLedger } from "@casheth/engine";
+import type { EventStore, HoldStore, IdempotencyLedger } from "@casheth/engine";
 import type { X402Result } from "@casheth/hedera";
 import type { Address, Hex } from "viem";
 import type { InvoiceExtractorPort } from "../invoices/extract.js";
@@ -258,12 +258,17 @@ export type LenderYield = {
   strategies: { credit?: Hex; base?: Hex };
 };
 
+/** One facility a lender has funded: the principal it put in (`PositionOpened`) and the receivable's seller. */
+export type LenderPosition = { id: Hex; maker: Address; seller: Address; principal: bigint };
+
 /** Agent and lender statistics (`packages/stats` replaces the basic provider in Task 6.5). */
 export interface StatsProvider {
   listAgents(): Promise<AgentStats[]>;
   agentStats(address: Address): Promise<AgentStats>;
   listLenders(): Promise<LenderYield[]>;
   lenderYield(address: Address): Promise<LenderYield>;
+  /** Every facility the lender opened a position in (Cash2ETH credit officer context). */
+  lenderPositions(address: Address): Promise<LenderPosition[]>;
 }
 
 /** One contract log with its consensus time (mirror node `contracts/{address}/results/logs`). */
@@ -306,6 +311,8 @@ export interface Orchestrator {
   spendWallets: SpendWalletPort;
   events: EventStore;
   idempotency: IdempotencyLedger;
+  /** Cash2ETH facility holds, checked on `reserve_spend`. */
+  holds: HoldStore;
   pending: PendingStore;
   /** Uploaded invoice documents (bytes and metadata on disk). */
   invoices: InvoiceStore;

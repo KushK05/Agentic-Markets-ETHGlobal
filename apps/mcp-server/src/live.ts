@@ -20,7 +20,7 @@ import {
   type AquaAddresses,
   type LenderWallet,
 } from "@casheth/aqua";
-import { EventStore, IdempotencyLedger } from "@casheth/engine";
+import { EventStore, HoldStore, IdempotencyLedger } from "@casheth/engine";
 import {
   addSignature,
   buildUaid,
@@ -703,6 +703,7 @@ export async function createLiveOrchestrator(env: Env, cfg: McpConfig): Promise<
     },
     events,
     idempotency: new IdempotencyLedger(join(cfg.dataDir, "idempotency.json")),
+    holds: new HoldStore(join(cfg.dataDir, "holds.json")),
     pending: new PendingStore(join(cfg.dataDir, "pending.json")),
     invoices: new InvoiceStore(join(cfg.dataDir, "invoices")),
     extractor: createInvoiceExtractor({ ...(llm ? { llm } : {}), log }),

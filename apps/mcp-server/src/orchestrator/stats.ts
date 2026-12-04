@@ -31,6 +31,7 @@ import type {
   AgentStats,
   AquaPort,
   ChainPort,
+  LenderPosition,
   LenderYield,
   LogSource,
   RawLog,
@@ -304,6 +305,26 @@ export class BasicStatsProvider implements StatsProvider {
 
   async lenderYield(address: Address): Promise<LenderYield> {
     return this.#lenderYield(address, await this.#load());
+  }
+
+  /** Facilities the lender opened positions in (`PositionOpened`, summed per id), with the receivable's seller. */
+  async lenderPositions(address: Address): Promise<LenderPosition[]> {
+    const s = await this.#load();
+    const sellers = new Map<string, Address>();
+    for (const e of s.registry) if (e.name === "Registered") sellers.set(String(e.args.id).toLowerCase(), getAddress(String(e.args.seller)));
+    const byId = new Map<string, LenderPosition>();
+    for (const e of s.facility) {
+      if (e.name !== "PositionOpened" || !sameAddress(String(e.args.maker), address)) continue;
+      const id = String(e.args.id).toLowerCase() as Hex;
+      const prior = byId.get(id);
+      byId.set(id, {
+        id,
+        maker: getAddress(address),
+        seller: sellers.get(id) ?? getAddress("0x0000000000000000000000000000000000000000"),
+        principal: (prior?.principal ?? 0n) + (e.args.principal as bigint),
+      });
+    }
+    return [...byId.values()];
   }
 
   async #lenderYield(address: Address, s: Snapshot): Promise<LenderYield> {
