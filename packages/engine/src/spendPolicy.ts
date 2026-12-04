@@ -26,6 +26,8 @@ export type CheckSpendInput = {
   now: bigint;
   facilityActive: boolean;
   paused: boolean;
+  /** A lender's hold on the facility (Cash2ETH): blocks new reservations. Optional so older callers stay valid. */
+  onHold?: boolean;
 };
 
 export type CheckSpendResult = { ok: true } | { ok: false; code: ErrorCode };
@@ -39,6 +41,7 @@ export function checkSpend(input: CheckSpendInput): CheckSpendResult {
   const { amount, budget, available, mandate, merchant, now } = input;
 
   if (input.paused) return { ok: false, code: "PAUSED" };
+  if (input.onHold) return { ok: false, code: "FACILITY_ON_HOLD" };
   if (!input.facilityActive) return { ok: false, code: "FACILITY_NOT_ACTIVE" };
 
   if (amount > budget.alloc - budget.spent - budget.reserved) {

@@ -43,6 +43,11 @@ describe("checkSpend", () => {
     expect(checkSpend(input())).toEqual({ ok: true });
   });
 
+  it("rejects FACILITY_ON_HOLD right after PAUSED, before the facility-active check", () => {
+    expect(checkSpend(input({ onHold: true, facilityActive: false }))).toEqual({ ok: false, code: "FACILITY_ON_HOLD" });
+    expect(checkSpend(input({ onHold: true, paused: true }))).toEqual({ ok: false, code: "PAUSED" });
+  });
+
   it("rejects PAUSED first, even when the facility is inactive and over budget", () => {
     expect(
       checkSpend(input({ paused: true, facilityActive: false, amount: 99_000_000n })),
