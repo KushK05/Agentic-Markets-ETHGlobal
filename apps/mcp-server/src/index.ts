@@ -45,6 +45,11 @@ const app = createMcpApp({
   oauthMetadata,
   verifier: createVerifier({ issuer: cfg.issuer, resource: cfg.resource, ...(jwksUri ? { jwksUri: new URL(jwksUri) } : {}) }),
   corsOrigins: cfg.corsOrigins,
+  treasuryStatus: async () => {
+    const res = await fetch(new URL("/status", cfg.bridgeUrl), { signal: AbortSignal.timeout(3_000) });
+    if (!res.ok) throw new Error(`bridge /status HTTP ${res.status}`);
+    return res.json();
+  },
 });
 const host = listenHost(env);
 app.listen(cfg.port, host, (error?: Error) => {

@@ -43,6 +43,8 @@ export type McpConfig = {
   ollamaBaseUrl: string;
   /** `CASHETH_LLM_MODEL`, default `qwen2.5:7b`. */
   llmModel: string;
+  /** Cash2ETH: the bridge app (`BRIDGE_URL`, default `http://127.0.0.1:${BRIDGE_PORT ?? 4040}`), proxied as `GET /treasury`. */
+  bridgeUrl: URL;
 };
 
 const DEFAULT_DATA_DIR = fileURLToPath(new URL("../data", import.meta.url));
@@ -140,6 +142,7 @@ export function loadConfig(env: Env, fallbacks: { hcsTopicId?: string; nftTokenI
     ...(llmProvider ? { llmProvider } : {}),
     ollamaBaseUrl: opt(env, "OLLAMA_BASE_URL") ?? "http://localhost:11434",
     llmModel: opt(env, "CASHETH_LLM_MODEL") ?? "qwen2.5:7b",
+    bridgeUrl: new URL(opt(env, "BRIDGE_URL") ?? `http://127.0.0.1:${opt(env, "BRIDGE_PORT") ?? 4040}`),
   };
 }
 

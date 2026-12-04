@@ -1,7 +1,8 @@
 /**
  * CashETH MCP server: an OAuth 2.1 resource server (RFC 9728 metadata, audience-bound bearer tokens) exposing the
  * CashETH tools over stateless Streamable HTTP, plus the unauthenticated read API for the dashboard (Ruling R14):
- * `GET /events`, `GET /agents`, `GET /lenders`, `GET /receivables/:id`, `GET /invoices/:keccak`, `GET /health`.
+ * `GET /events`, `GET /agents`, `GET /lenders`, `GET /receivables/:id`, `GET /invoices/:keccak`, `GET /health`, and the
+ * Cash2ETH reads `GET /officer/decisions`, `GET /holds`, `GET /treasury`.
  */
 import { ALL_SCOPES } from "@casheth/shared";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
@@ -15,6 +16,7 @@ import { jsonSafe } from "./orchestrator/audit.js";
 import { bytes32 } from "./orchestrator/common.js";
 import { ToolError } from "./orchestrator/errors.js";
 import { receivableDetails, type ReceivableDetails } from "./orchestrator/receivables.js";
+import { officerDecisions } from "./orchestrator/risk.js";
 import { staleWhileRevalidate } from "./orchestrator/swr.js";
 import type { Orchestrator } from "./orchestrator/types.js";
 import { registerTools } from "./tools.js";
@@ -34,6 +36,8 @@ export interface McpAppDeps {
   verifier: OAuthTokenVerifier;
   /** Origins allowed to read the read API from a browser (`*` allows any). */
   corsOrigins: string[];
+  /** Cash2ETH: the bridge app's `GET /status` (WP8), proxied as `GET /treasury`; absent or failing means unavailable. */
+  treasuryStatus?: () => Promise<unknown>;
 }
 
 /** A fresh MCP server with every tool registered (one per request: the transport is stateless). */
@@ -109,6 +113,28 @@ export function createMcpApp(deps: McpAppDeps): express.Express {
       res.json(await receivables.get(id, () => receivableDetails(o, id)));
     } catch (err) {
       sendError(res, err, o);
+    }
+  });
+  // Cash2ETH: the credit officer's decisions, active facility holds and the governed treasury (via the bridge).
+  read.get("/officer/decisions", (req, res) => {
+    const raw = Number(req.query.limit ?? 50);
+    const limit = Number.isInteger(raw) && raw > 0 ? Math.min(raw, 500) : 50;
+    res.json(jsonSafe(officerDecisions(o, limit)));
+  });
+  read.get("/holds", (_req, res) => {
+    res.json(o.holds.list(Number(o.now())));
+  });
+  read.get("/treasury", async (_req, res) => {
+    if (!deps.treasuryStatus) {
+      res.json({ available: false });
+      return;
+    }
+    try {
+      const status = await deps.treasuryStatus();
+      res.json({ available: true, ...(status && typeof status === "object" ? (status as object) : {}) });
+    } catch (err) {
+      o.log("treasury status unavailable", { error: err instanceof Error ? err.message : String(err) });
+      res.json({ available: false });
     }
   });
   // The invoice file itself, so anyone can hash it and compare with the registry's detailsCommitment.

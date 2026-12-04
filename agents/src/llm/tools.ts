@@ -21,6 +21,7 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "list_agents",
   "get_agent_stats",
   "get_lender_yield",
+  "get_officer_context",
 ]);
 
 /** Arguments the wrapper always owns: the model never writes an idempotency key. */
