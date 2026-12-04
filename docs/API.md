@@ -46,7 +46,7 @@ Roles come from `KYARegistry` (`role` claim): 1 seller, 2 buyer, 3 worker, 4 len
 | seller | `receivable:write receivable:read credit:read facility:open budget:write spend:reserve stats:read` |
 | buyer | `receivable:confirm receivable:read credit:read repay:write stats:read` |
 | worker | `receivable:read credit:read spend:reserve spend:pay spend:commit stats:read` |
-| lender | `receivable:read credit:read stats:read lend:write` |
+| lender | `receivable:read credit:read stats:read lend:write risk:write` |
 | KYA issuer (`KYA_ISSUER_EVM`, JWT-bearer only) | `agent:admin` alone (role 0, `sub` = its address) |
 
 Each tool checks the scope first, then the role. A failure is a tool result, not an HTTP error:
@@ -99,6 +99,11 @@ Every mutating tool requires `idempotencyKey` (8–128 chars). The first success
 | `fund_agents` | lender | `lend:write` | yes | Aqua `ship` of a credit and optionally a base-yield strategy (lender key) or calldata, `StrategyShipped` |
 | `get_lender_yield` | lender | `stats:read` | no | – |
 | `close_strategy` | lender | `lend:write` | yes | Aqua `dock` (lender key) or calldata, `StrategyDocked` |
+| `place_hold` | lender | `risk:write` | yes | Cash2ETH: off-chain hold on a facility the lender funded; new `reserve_spend` fails `FACILITY_ON_HOLD`, `HoldPlaced` |
+| `release_hold` | lender | `risk:write` | yes | Cash2ETH: removes the caller's own hold, `HoldReleased` |
+| `mark_overdue` | lender | `risk:write` | yes | Cash2ETH: `CreditFacility.markOverdue` (caller key when held, else coordinator), `MarkedOverdue` |
+| `get_officer_context` | lender | `stats:read` | no | – (Cash2ETH credit officer situation report) |
+| `record_officer_decision` | lender | `risk:write` | yes | Cash2ETH: one officer cycle, `OfficerDecision` (full text local, hashes on HCS) |
 
 **Who signs.** The server holds the coordinator, co-signer and KYA-issuer keys (`.env.accounts`). Agent keys stay with the agents: `set_budgets`, `repay_receivable`, `fund_agents` and `close_strategy` return `{ mode: "calldata", calls: [{ to, data, description }] }` for the agent to sign and send in order. Only for the demo, `AGENT_KEYS_IN_PROCESS=true` (seller, buyer, workers) and `LENDER_KEYS_IN_PROCESS=true` (lenders) let the server sign with the demo keys and return `{ mode: "sent" | "shipped", txHash, hashscan }`; `AGENT_KEYS_IN_PROCESS` also takes a role list such as `seller,worker`, and a role left out gets calldata (the Claude Code walkthrough keeps the buyer non-custodial this way: it signs and repays through the local wallet MCP server, `wallet-mcp/`). `pay_x402` needs the worker's half of the 2-of-2 spend-wallet key, so it requires the `worker` role in `AGENT_KEYS_IN_PROCESS` (else `KEY_NOT_HELD`).
 
@@ -196,6 +201,40 @@ In: `{ address?: address }` (defaults to the caller). Out: `LenderYield` (sectio
 ### `close_strategy`
 In: `{ strategyHash }` (one of the caller's open strategies, else `NOT_FOUND`). Out: `{ mode: "calldata", strategyHash, calls }` or `{ mode: "sent", strategyHash, txHash, hashscan }`.
 
+### `place_hold` (Cash2ETH)
+In: `{ id, reason (≤ 200), evidence: string[1..10], expiresInHours? (1..168) }`. The caller needs a position in the facility (`CreditFacility.position(id, caller).principal > 0`), else `HOLD_NOT_ALLOWED`. Idempotent per (facility, lender): placing again replaces the earlier hold. Out: the stored `Hold` `{ facilityId, placedBy, reason, evidence, placedAt, expiresAt? }`. While any unexpired hold names the facility, `reserve_spend` (and so `buy_with_credit`) is rejected with `FACILITY_ON_HOLD` (stage `engine`, recorded as `SpendRejected`). Holds live in `DATA_DIR/holds.json`; reservations already open are not affected.
+
+### `release_hold` (Cash2ETH)
+In: `{ id }`. Only the lender that placed the hold; `HOLD_NOT_ALLOWED` otherwise. Out: `{ id, released: true }`.
+
+### `mark_overdue` (Cash2ETH)
+In: `{ id }`. Sends `CreditFacility.markOverdue(id)` (Financed → Overdue, facility frozen) from the caller's key when the server holds it, else from the coordinator. Before `dueDate + 7 days` the contract reverts `NOT_DUE`, returned with `eligibleAt` (unix seconds). Out: `{ id, txHash, hashscan }`.
+
+### `get_officer_context` (Cash2ETH)
+In: `{}`. Out (USDC amounts as unit strings):
+
+```ts
+{
+  lender, now,
+  walletUsdc,        // lender wallet USDC (Aqua is non-custodial: it backs every open strategy)
+  committedUsdc,     // USDC virtually committed to the lender's open credit strategies
+  idle,              // walletUsdc - committedUsdc (floored at 0)
+  lent,              // outstanding principal over the lender's positions
+  capital,           // walletUsdc + lent
+  openStrategies: { strategyHash, kind, slabs?, sellers?, feeBps?, usdc }[],
+  positionsByFacility: Record<id, string>,     // outstanding principal per facility
+  exposureBySeller: Record<address, string>,
+  overdueEligible: id[],                       // the lender's receivables still Financed at now >= dueDate + 7 days
+  holds: Hold[], heldFacilities: id[],         // all active holds; the ones this lender placed
+  actionsLastHour: number,                     // executed officer actions (OfficerDecision events) in the last hour
+  dataSpentToday: string,                      // DataPurchased amounts since 00:00 UTC
+  apr: { base, credit, blended },              // from the /lenders stats
+}
+```
+
+### `record_officer_decision` (Cash2ETH)
+In: `{ cycleId, signals?, proposals[], verdicts: { kind, ok, reason?, route? }[], executed: { kind, txHash?, hashscan?, ref?, error? }[], rationale (≤ 4000) }`. Records `OfficerDecision`. The local event keeps everything; the HCS copy drops `rationale`, `proposals`, `verdicts`, `signals` and `executed` and carries `cycleId`, `kinds` (`ship_credit:ok`, `ship_credit:rejected`, ...), `actionsProposed`, `actionsAllowed`, `actionsExecuted`, `txHashes` and `rationaleHash` (keccak256 of the rationale). Out: `{ cycleId, seq, rationaleHash, hcsSequence? }`.
+
 ---
 
 ## 4. Read API (no auth)
@@ -213,7 +252,10 @@ type AuditEvent = {
   v: 1;
   type: "AgentRegistered" | "ReceivableUploaded" | "ReceivableConfirmed" | "ReceivableRejected" | "NftMinted"
       | "StrategyShipped" | "StrategyDocked" | "FacilityFunded" | "BudgetsSet" | "SpendReserved" | "SpendCommitted"
-      | "SpendReleased" | "SpendRejected" | "Repaid" | "Overdue" | "Defaulted" | "Disputed" | "InvoiceDocumentStored";
+      | "SpendReleased" | "SpendRejected" | "Repaid" | "Overdue" | "Defaulted" | "Disputed" | "InvoiceDocumentStored"
+      // Cash2ETH
+      | "HoldPlaced" | "HoldReleased" | "MarkedOverdue" | "OfficerDecision" | "DataPurchased"
+      | "TreasuryTopUpRequested" | "TreasuryTopUpApproved" | "TreasuryTopUpCancelled" | "TreasuryTopUpBridged";
   seq: number;          // 1-based, local
   prevSeq: number;      // seq - 1
   ts: string;           // ISO time
@@ -300,13 +342,23 @@ type ReceivableDetails = {
 
 `400` for a malformed id, `404` for an id that is neither registered nor pending.
 
+### `GET /officer/decisions?limit=50` (Cash2ETH)
+The credit officer's `OfficerDecision` events, newest first (`limit` 1..500, default 50):
+`{ cycleId, agent, at, signals[], proposals[], verdicts[{ kind, ok, reason?, route? }], executed[{ kind, txHash?, hashscan?, ref?, error? }], rationale, rationaleHash, hcsSequence, seq }[]`.
+
+### `GET /holds` (Cash2ETH)
+Active (unexpired) facility holds, oldest first: `{ facilityId, placedBy, reason, evidence[], placedAt, expiresAt? }[]`. `[]` on a fresh start.
+
+### `GET /treasury` (Cash2ETH)
+The bridge app's `GET /status` (`BRIDGE_URL`, default `http://127.0.0.1:4040`) with `available: true` added; `{ available: false }` when the bridge is down.
+
 ---
 
 ## 5. Error codes
 
 Tool errors are `{ code, message, ...details }`. The codes are the shared names (BUILD.md §12.2; the contracts revert with the same names):
 
-`DUPLICATE_RECEIVABLE`, `BAD_BUYER_SIG`, `WRONG_PAYEE`, `BAD_NONCE`, `TERM_INELIGIBLE`, `KYA_FAIL`, `SELF_DEALING`, `NOT_CONFIRMED`, `BORROWING_BASE_EXCEEDED`, `NOT_CHEAPEST_FIRST`, `AGENT_BUDGET_EXCEEDED`, `TX_LIMIT_EXCEEDED`, `DAILY_LIMIT_EXCEEDED`, `MERCHANT_NOT_ALLOWED`, `GLOBAL_CREDIT_LIMIT_EXCEEDED`, `RESERVATION_EXPIRED`, `FACILITY_NOT_ACTIVE`, `PAUSED`, `INSUFFICIENT_SCOPE`, `KYA_LEVEL_TOO_LOW`, `NOT_PARTY`, `WALLET_BUSY`, `RESERVATION_NOT_OPEN`, `BUDGETS_EXCEED_FUNDED`, `NOT_FINANCED`, `ZERO_AMOUNT`, `SELLER_NOT_FUNDED_BY_LENDER`, `LENDER_RESERVE_TOO_LOW`, A contract revert with a custom error outside this list is `CONTRACT_REVERTED` with `error: <name>` (and `args`).
+`DUPLICATE_RECEIVABLE`, `BAD_BUYER_SIG`, `WRONG_PAYEE`, `BAD_NONCE`, `TERM_INELIGIBLE`, `KYA_FAIL`, `SELF_DEALING`, `NOT_CONFIRMED`, `BORROWING_BASE_EXCEEDED`, `NOT_CHEAPEST_FIRST`, `AGENT_BUDGET_EXCEEDED`, `TX_LIMIT_EXCEEDED`, `DAILY_LIMIT_EXCEEDED`, `MERCHANT_NOT_ALLOWED`, `GLOBAL_CREDIT_LIMIT_EXCEEDED`, `RESERVATION_EXPIRED`, `FACILITY_NOT_ACTIVE`, `PAUSED`, `INSUFFICIENT_SCOPE`, `KYA_LEVEL_TOO_LOW`, `NOT_PARTY`, `WALLET_BUSY`, `RESERVATION_NOT_OPEN`, `BUDGETS_EXCEED_FUNDED`, `NOT_FINANCED`, `ZERO_AMOUNT`, `SELLER_NOT_FUNDED_BY_LENDER`, `LENDER_RESERVE_TOO_LOW`, `NOT_DUE` (`mark_overdue` before `dueDate + 7 days`, with `eligibleAt`), and the Cash2ETH codes `FACILITY_ON_HOLD` (`reserve_spend` on a held facility), `HOLD_NOT_ALLOWED` (hold without a position, or release of another lender's hold), `OFFICER_POLICY_REJECTED` (officer-side policy rejection). A contract revert with a custom error outside this list is `CONTRACT_REVERTED` with `error: <name>` (and `args`).
 
 MCP-side codes (`McpErrorCode` in `apps/mcp-server/src/orchestrator/errors.ts`; a tool error's `code` is typed `ErrorCode | McpErrorCode`, plus `INSUFFICIENT_SCOPE` from the scope check):
 
@@ -361,6 +413,7 @@ Authorization server (`apps/auth-server`): `AUTH_PORT` (`4020`), `AUTH_ISSUER` (
 | `LENDER_KEYS_IN_PROCESS` | `false` | demo: sign as lenders |
 | `AQUA_FROM_BLOCK` | swap router creation block | first block for Aqua log discovery |
 | `MERCHANT_ORIGINS` | – | extra `accountId=origin` pairs, comma-separated, on top of the demo merchant (`MERCHANT_ACCOUNT_ID=http://localhost:${MERCHANT_PORT:-3003}`, always admitted): the only origins `pay_x402` fetches, see [External x402 merchants](#external-x402-merchants) |
+| `BRIDGE_URL` | `http://127.0.0.1:${BRIDGE_PORT:-4040}` | Cash2ETH bridge app, proxied as `GET /treasury` |
 
 Contract addresses are read from `deployments/testnet/addresses.json` on every call, never hard-coded.
 
