@@ -1,0 +1,121 @@
+{
+  "network": "testnet",
+  "usdcTokenId": "0.0.429274",
+  "cosigner": {
+    "accountId": "0.0.11337995"
+  },
+  "wallets": {
+    "SPEND_WALLET_RESEARCH": {
+      "accountId": "0.0.11339484",
+      "evmAddress": "0x0000000000000000000000000000000000ad06dc",
+      "hashscan": "https://hashscan.io/testnet/account/0.0.11339484",
+      "worker": {
+        "name": "WORKER_RESEARCH",
+        "accountId": "0.0.11337989"
+      },
+      "keyList": {
+        "description": "KeyList([WORKER_RESEARCH, COSIGNER], threshold 2), no EVM alias",
+        "threshold": 2,
+        "keys": [
+          {
+            "role": "worker",
+            "type": "ECDSA_SECP256K1",
+            "publicKey": "03992d6204ee754421f9643bf73bf1826fea6def1b2549656d9df96d3a205e2947"
+          },
+          {
+            "role": "cosigner",
+            "type": "ECDSA_SECP256K1",
+            "publicKey": "031ca1230064d86ff1e48a4825d999f30dea7f006f29c20e4f62d4af7b3397e0a1"
+          }
+        ],
+        "mirrorKey": {
+          "_type": "ProtobufEncoded",
+          "key": "2a4e0802124a0a233a2103992d6204ee754421f9643bf73bf1826fea6def1b2549656d9df96d3a205e29470a233a21031ca1230064d86ff1e48a4825d999f30dea7f006f29c20e4f62d4af7b3397e0a1"
+        }
+      },
+      "initialHbar": 5,
+      "maxAutomaticTokenAssociations": 10,
+      "createTx": {
+        "transactionId": "0.0.11333252@1793969914.172231452",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11333252@1793969914.172231452"
+      },
+      "usdcAssociateTx": {
+        "transactionId": "0.0.11333252@1793969919.209773850",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11333252@1793969919.209773850"
+      }
+    },
+    "SPEND_WALLET_COMPUTE": {
+      "accountId": "0.0.11339486",
+      "evmAddress": "0x0000000000000000000000000000000000ad06de",
+      "hashscan": "https://hashscan.io/testnet/account/0.0.11339486",
+      "worker": {
+        "name": "WORKER_COMPUTE",
+        "accountId": "0.0.11337990"
+      },
+      "keyList": {
+        "description": "KeyList([WORKER_COMPUTE, COSIGNER], threshold 2), no EVM alias",
+        "threshold": 2,
+        "keys": [
+          {
+            "role": "worker",
+            "type": "ECDSA_SECP256K1",
+            "publicKey": "027a33ace3cb59908b07d55fea1c023b22612c291faa049911f7fc604471cf71a2"
+          },
+          {
+            "role": "cosigner",
+            "type": "ECDSA_SECP256K1",
+            "publicKey": "031ca1230064d86ff1e48a4825d999f30dea7f006f29c20e4f62d4af7b3397e0a1"
+          }
+        ],
+        "mirrorKey": {
+          "_type": "ProtobufEncoded",
+          "key": "2a4e0802124a0a233a21027a33ace3cb59908b07d55fea1c023b22612c291faa049911f7fc604471cf71a20a233a21031ca1230064d86ff1e48a4825d999f30dea7f006f29c20e4f62d4af7b3397e0a1"
+        }
+      },
+      "initialHbar": 5,
+      "maxAutomaticTokenAssociations": 10,
+      "createTx": {
+        "transactionId": "0.0.11333252@1793969922.674066550",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11333252@1793969922.674066550"
+      },
+      "usdcAssociateTx": {
+        "transactionId": "0.0.11333252@1793969930.470415616",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11333252@1793969930.470415616"
+      }
+    }
+  },
+  "facilityAllowance": {
+    "status": "granted",
+    "token": "0.0.429274",
+    "spender": {
+      "contractId": "0.0.11341529",
+      "evmAddress": "0x38ACd9F1FEED870b2507b1421bE887d9a751d9e0"
+    },
+    "units": "1000000000",
+    "wallets": {
+      "SPEND_WALLET_RESEARCH": {
+        "transactionId": "0.0.11333252@1793983019.448799343",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11333252@1793983019.448799343",
+        "spender": "0.0.11341529",
+        "units": "1000000000"
+      },
+      "SPEND_WALLET_COMPUTE": {
+        "transactionId": "0.0.11333252@1793983022.085110936",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11333252@1793983022.085110936",
+        "spender": "0.0.11341529",
+        "units": "1000000000"
+      }
+    },
+    "verified": {
+      "SPEND_WALLET_RESEARCH": {
+        "mirror": "1000000000",
+        "erc20": "1000000000"
+      },
+      "SPEND_WALLET_COMPUTE": {
+        "mirror": "1000000000",
+        "erc20": "1000000000"
+      }
+    }
+  },
+  "updatedAt": "2026-11-06T16:37:28.414Z"
+}

@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+apps/auth-server/data/
+apps/mcp-server/data/
+
+# deps / build
+node_modules/
+dist/
+out/
+cache/
+broadcast/
+.pnpm-store/
+coverage/
+*.log
+.DS_Store
+.next/
+__pycache__/
+
+# worktrees created by agent tooling
+.claude/worktrees/
+
+# sdd scratch
+.superpowers/
+agents/data/

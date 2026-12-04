@@ -1,0 +1,142 @@
+{
+  "network": "testnet",
+  "chainId": 296,
+  "strategies": [
+    {
+      "lender": "A",
+      "kind": "credit",
+      "maker": "0xc502fe381481aBD2E56921Dc58DFC3ca3776a096",
+      "salt": "1",
+      "usdc": "3500000",
+      "strategyHash": "0x452b654505cfe6c9cc5ed2da3b0deec5737f015db26763e910f7f1c76abd4548",
+      "order": {
+        "maker": "0xc502fe381481aBD2E56921Dc58DFC3ca3776a096",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda733be9213c79be5dc3e3dd68fb126182d2f74f15020800000000000000012143003c1f4000000000000000000000000000000000004c4b4002bc000000030000000000000000000000000000000000164334ee48b6ab0c07514af2a84646b23f3dcf0f"
+      },
+      "tx": {
+        "label": "Aqua.ship(A credit)",
+        "hash": "0xe4486ad6e885d9180fb73747d9a24c8aa7c719ea4147b430355a3eefebec1664",
+        "transactionId": "0.0.7314364@1793980834.590739155",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793980834.590739155"
+      }
+    },
+    {
+      "lender": "A",
+      "kind": "base",
+      "maker": "0xc502fe381481aBD2E56921Dc58DFC3ca3776a096",
+      "salt": "2",
+      "usdc": "500000",
+      "tUsdt": "500000",
+      "strategyHash": "0xb066774b1f5a237212a16f37982ea219648ec1e0ff11accd73846bbc286da405",
+      "order": {
+        "maker": "0xc502fe381481aBD2E56921Dc58DFC3ca3776a096",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda65c25cc145f0836c8ffab83bf9676e98a8a2648a0208000000000000000270030075305000"
+      },
+      "tx": {
+        "label": "Aqua.ship(A base)",
+        "hash": "0x62166ba9bf6ce5d4891e6d9d268a3efbf0bbcbe132d367dc7a2ca34bf35dc694",
+        "transactionId": "0.0.7314364@1793980911.340291226",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793980911.340291226"
+      }
+    },
+    {
+      "lender": "B",
+      "kind": "credit",
+      "maker": "0x502ea0745ddd16128B8f649394cd0C8c93FEd238",
+      "salt": "1",
+      "usdc": "1500000",
+      "strategyHash": "0xfeb38cfc6739caab0996288006d944eaf6ee801c3247ef3bf36944e1acc62490",
+      "order": {
+        "maker": "0x502ea0745ddd16128B8f649394cd0C8c93FEd238",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda733be9213c79be5dc3e3dd68fb126182d2f74f15020800000000000000012143003c1f4000000000000000000000000000000000004c4b400352000000010000000000000000000000000000000000164334ee48b6ab0c07514af2a84646b23f3dcf0f"
+      },
+      "tx": {
+        "label": "Aqua.ship(B credit)",
+        "hash": "0xf5a61de5fdc0413c4918863ea6ed7bc3ea12e980107bf23893296cf5b73a55be",
+        "transactionId": "0.0.7314364@1793981034.732736160",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793981034.732736160"
+      }
+    },
+    {
+      "lender": "B",
+      "kind": "base",
+      "maker": "0x502ea0745ddd16128B8f649394cd0C8c93FEd238",
+      "salt": "2",
+      "usdc": "500000",
+      "tUsdt": "500000",
+      "strategyHash": "0xb34f81f5e96886d8d19946ccb47d88a9dd91f13a3c0fd4aa3b76603eaae68f71",
+      "order": {
+        "maker": "0x502ea0745ddd16128B8f649394cd0C8c93FEd238",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda65c25cc145f0836c8ffab83bf9676e98a8a2648a0208000000000000000270030075305000"
+      },
+      "tx": {
+        "label": "Aqua.ship(B base)",
+        "hash": "0xee1fa185ad8c073b37db1ceebb48cdf957ec90b60f75a40831dc938db2760e1e",
+        "transactionId": "0.0.7314364@1793981428.956894431",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793981428.956894431"
+      }
+    },
+    {
+      "lender": "C",
+      "kind": "credit",
+      "maker": "0xeaABAEF2DF2BD6c1e13207573B233d1D33042377",
+      "salt": "1",
+      "usdc": "500000",
+      "strategyHash": "0x17711016ce827c6df6c0f84934c2bd69682932104b22b5781545b32e2a9166c5",
+      "order": {
+        "maker": "0xeaABAEF2DF2BD6c1e13207573B233d1D33042377",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda733be9213c79be5dc3e3dd68fb126182d2f74f1502080000000000000001212f003c1f4000000000000000000000000000000000004c4b400514000000000200000000000000000000000000000000"
+      },
+      "tx": {
+        "label": "Aqua.ship(C credit)",
+        "hash": "0xca97bda55119f45c3bc795031d9c0680c007ef8778542c2810cfbceae9187543",
+        "transactionId": "0.0.7314364@1793981544.024005875",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793981544.024005875"
+      }
+    },
+    {
+      "lender": "C",
+      "kind": "base",
+      "maker": "0xeaABAEF2DF2BD6c1e13207573B233d1D33042377",
+      "salt": "2",
+      "usdc": "500000",
+      "tUsdt": "500000",
+      "strategyHash": "0x3682b06ac84ac0e8dd9126a00ac396960e204f2f329553d1b778f70da9e691a0",
+      "order": {
+        "maker": "0xeaABAEF2DF2BD6c1e13207573B233d1D33042377",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda65c25cc145f0836c8ffab83bf9676e98a8a2648a0208000000000000000270030075305000"
+      },
+      "tx": {
+        "label": "Aqua.ship(C base)",
+        "hash": "0x8a5a5d980419cc87d4366394646bfb3f119985674fa1a914b59ead7dfaa7c3b2",
+        "transactionId": "0.0.7314364@1793981618.317305300",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793981618.317305300"
+      }
+    },
+    {
+      "lender": "D",
+      "kind": "credit",
+      "maker": "0x9a81f51AACA1BF584D21f44c40Be9DdB12ef5690",
+      "salt": "1",
+      "usdc": "1000000",
+      "strategyHash": "0xcf1e8f290a4e6470572718fe82decffe81753d95a5f6d4e64ad7013477b0735a",
+      "order": {
+        "maker": "0x9a81f51AACA1BF584D21f44c40Be9DdB12ef5690",
+        "traits": "28948022309345504152553859025372987423956659195481894094225317213215909740544",
+        "data": "0x0000000000000000000000000000000000068cda733be9213c79be5dc3e3dd68fb126182d2f74f15020800000000000000012143003c1f4000000000000000000000000000000000004c4b4002bc000000030000000000000000000000000000000000bead36c554746b00eb2a3b87ce38adc926ddf62f"
+      },
+      "tx": {
+        "label": "Aqua.ship(D credit)",
+        "hash": "0x09d0fa43c9e1592745b4af27dd548783e0893f72b90bfeb599fe18fc6691e7e0",
+        "transactionId": "0.0.7314364@1793982142.770577875",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7314364@1793982142.770577875"
+      }
+    }
+  ]
+}

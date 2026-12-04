@@ -1,0 +1,31 @@
+{
+  "name": "@casheth/merchant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "start": "tsx src/index.ts"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.1"
+  },
+  "dependencies": {
+    "@casheth/shared": "workspace:*",
+    "@x402/core": "2.30.0",
+    "@x402/express": "2.30.0",
+    "@x402/hedera": "2.30.0",
+    "express": "^5.3.0"
+  }
+}
