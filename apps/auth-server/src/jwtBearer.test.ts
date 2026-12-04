@@ -189,7 +189,7 @@ describe("POST /token (jwt-bearer)", () => {
     expect(claims.aud).toBe(RESOURCE.href);
     expect(claims.exp - claims.iat).toBe(600);
     expect(claims.jti).toEqual(expect.any(String));
-    expect(claims.scope).toBe("receivable:read credit:read stats:read lend:write");
+    expect(claims.scope).toBe("receivable:read credit:read stats:read lend:write risk:write");
   });
 
   it("jti replay is rejected inside the clock-skew window after exp", async () => {

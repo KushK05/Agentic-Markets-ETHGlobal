@@ -45,13 +45,14 @@ export const AGENT_ADMIN_SCOPE = "agent:admin";
 
 /**
  * BUILD.md section 5.3 plus plan Addendum A: scopes per role at KYA level >= 2. `stats:read` (agent and lender
- * stats) is granted to every role; `lend:write` (ship and dock lender strategies) to lenders.
+ * stats) is granted to every role; `lend:write` (ship and dock lender strategies) and `risk:write` (Cash2ETH:
+ * facility holds, `mark_overdue`, credit officer decisions) to lenders.
  */
 export const ROLE_SCOPES: Readonly<Record<number, readonly string[]>> = {
   [ROLES.Seller]: ["receivable:write", "receivable:read", "credit:read", "facility:open", "budget:write", "spend:reserve", "stats:read"],
   [ROLES.Buyer]: ["receivable:confirm", "receivable:read", "credit:read", "repay:write", "stats:read"],
   [ROLES.Worker]: ["receivable:read", "credit:read", "spend:reserve", "spend:pay", "spend:commit", "stats:read"],
-  [ROLES.Lender]: ["receivable:read", "credit:read", "stats:read", "lend:write"],
+  [ROLES.Lender]: ["receivable:read", "credit:read", "stats:read", "lend:write", "risk:write"],
 };
 
 /** Every scope this system knows (for `scopes_supported`). */

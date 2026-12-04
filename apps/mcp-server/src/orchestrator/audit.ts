@@ -21,11 +21,18 @@ export const HCS_MAX_BYTES = 1024;
 export const HCS_TRIM_ORDER = ["hashscan", "paymentHashscan", "decisionInputs", "jti", "agentUaid"] as const;
 
 /**
- * The HCS copy of an event: the same JSON, minus derived links and caller context (in `HCS_TRIM_ORDER`) when the
- * full message would exceed one HCS chunk. The local event always keeps every field.
+ * Fields that never go to HCS (Cash2ETH officer decisions): the full rationale, proposals, verdicts with reasons and
+ * signals stay in the local store; HCS carries counts, tx hashes and `rationaleHash` instead.
+ */
+export const LOCAL_ONLY_KEYS = ["rationale", "proposals", "verdicts", "signals", "executed"] as const;
+
+/**
+ * The HCS copy of an event: the same JSON without the local-only fields, minus derived links and caller context (in
+ * `HCS_TRIM_ORDER`) when the full message would exceed one HCS chunk. The local event always keeps every field.
  */
 export function hcsMessage<T extends Record<string, unknown>>(message: T): T {
   const out: Record<string, unknown> = { ...message };
+  for (const key of LOCAL_ONLY_KEYS) delete out[key];
   for (const key of HCS_TRIM_ORDER) {
     if (Buffer.byteLength(JSON.stringify(out), "utf8") <= HCS_MAX_BYTES) break;
     delete out[key];

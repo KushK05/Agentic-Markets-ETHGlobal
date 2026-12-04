@@ -19,6 +19,7 @@ import { closeStrategy, fundAgents } from "./orchestrator/lender.js";
 import { confirmReceivable, decisionFor, receivableDetails, uploadReceivable } from "./orchestrator/receivables.js";
 import { repayReceivable } from "./orchestrator/repay.js";
 import { buyWithCredit, requestBuyerConfirmation, settleReceivable } from "./orchestrator/counterparty.js";
+import { markOverdue, officerContext, placeHold, recordOfficerDecision, releaseHold } from "./orchestrator/risk.js";
 import { commitSpend, payX402, releaseSpend, reserveSpend } from "./orchestrator/spend.js";
 import type { Caller, Orchestrator } from "./orchestrator/types.js";
 
@@ -122,7 +123,7 @@ function register<S extends Shape>(server: McpServer, o: Orchestrator, spec: Too
 }
 
 
-/** Registers all 20 tools on `server`. */
+/** Registers every tool on `server` (24 CashETH tools plus the 5 Cash2ETH risk and officer tools). */
 export function registerTools(server: McpServer, o: Orchestrator): void {
   const add = <S extends Shape>(spec: ToolSpec<S>) => register(server, o, spec);
 
@@ -437,5 +438,84 @@ export function registerTools(server: McpServer, o: Orchestrator): void {
     mutating: true,
     input: { strategyHash: hex32 },
     run: (o, c, a) => closeStrategy(o, c, a),
+  });
+
+  add({
+    name: "place_hold",
+    description:
+      "Lender (Cash2ETH): put a spending hold on a facility you funded. While held, every new reserve_spend on it fails with FACILITY_ON_HOLD; worker payments already need a reservation, so spending stops. Needs a position in the facility (HOLD_NOT_ALLOWED otherwise) and evidence (tx hashes, receivable ids, HCS sequence numbers).",
+    roles: ["lender"],
+    scope: "risk:write",
+    mutating: true,
+    input: {
+      id: hex32.describe("Facility (receivable) id"),
+      reason: z.string().min(1).max(200),
+      evidence: z.array(z.string().min(1).max(200)).min(1).max(10),
+      expiresInHours: z.number().int().min(1).max(168).optional().describe("Optional auto-release"),
+    },
+    run: (o, c, a) => placeHold(o, c, a),
+  });
+
+  add({
+    name: "release_hold",
+    description: "Lender (Cash2ETH): release a hold you placed; new reserve_spend calls go through again.",
+    roles: ["lender"],
+    scope: "risk:write",
+    mutating: true,
+    input: { id: hex32 },
+    run: (o, c, a) => releaseHold(o, c, a),
+  });
+
+  add({
+    name: "mark_overdue",
+    description:
+      "Lender (Cash2ETH): call CreditFacility.markOverdue for a Financed receivable from its due date + 7 days: it becomes Overdue and the facility freezes. Sent with your own key when the server holds it, else with the coordinator's. NOT_DUE before then.",
+    roles: ["lender"],
+    scope: "risk:write",
+    mutating: true,
+    input: { id: hex32 },
+    run: (o, c, a) => markOverdue(o, c, a),
+  });
+
+  add({
+    name: "get_officer_context",
+    description:
+      "Lender (Cash2ETH credit officer): one situation report: wallet USDC, USDC committed to open credit strategies, idle, lent, capital, open strategies, outstanding principal per facility and per seller, receivables eligible for mark_overdue, holds, actions in the last hour, data spend today, base/credit/blended APR. USDC amounts are 6-decimal unit strings.",
+    roles: ["lender"],
+    scope: "stats:read",
+    mutating: false,
+    input: {},
+    run: (o, c) => officerContext(o, c),
+  });
+
+  const loose = z.record(z.string(), z.unknown());
+  add({
+    name: "record_officer_decision",
+    description:
+      "Lender (Cash2ETH credit officer): record one officer cycle (signals, proposals, policy verdicts, executed transactions, rationale). The full record stays in the server's event store (GET /officer/decisions); HCS gets the counts, action kinds, tx hashes and the rationale's keccak256.",
+    roles: ["lender"],
+    scope: "risk:write",
+    mutating: true,
+    input: {
+      cycleId: z.string().min(1).max(80),
+      signals: z.array(loose).max(20).optional(),
+      proposals: z.array(loose).max(10),
+      verdicts: z
+        .array(z.object({ kind: z.string().max(40), ok: z.boolean(), reason: z.string().max(400).optional(), route: z.string().max(20).optional() }))
+        .max(10),
+      executed: z
+        .array(
+          z.object({
+            kind: z.string().max(40),
+            txHash: z.string().max(120).optional(),
+            hashscan: z.string().max(300).optional(),
+            ref: z.string().max(120).optional(),
+            error: z.string().max(400).optional(),
+          }),
+        )
+        .max(10),
+      rationale: z.string().max(4000),
+    },
+    run: (o, c, a) => recordOfficerDecision(o, c, a),
   });
 }

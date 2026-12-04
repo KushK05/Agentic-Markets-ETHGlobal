@@ -77,7 +77,7 @@ async function signConfirmation(typed: { domain: Record<string, unknown>; messag
 }
 
 describe("tool registry", () => {
-  it("tools/list returns all 24 tools", async () => {
+  it("tools/list returns all 29 tools", async () => {
     const { app, tokens } = await setup();
     const body = await rpc(app, tokens.seller, "tools/list");
     const names = (body.result!.tools as { name: string }[]).map((t) => t.name).sort();
@@ -91,12 +91,17 @@ describe("tool registry", () => {
         "get_agent_stats",
         "get_invoice_document",
         "get_lender_yield",
+        "get_officer_context",
         "get_quotes",
         "get_receivable_status",
         "list_agents",
+        "mark_overdue",
         "open_facility",
+        "place_hold",
+        "record_officer_decision",
         "pay_x402",
         "register_agent",
+        "release_hold",
         "release_spend",
         "repay_receivable",
         "request_buyer_confirmation",
