@@ -37,19 +37,21 @@ export async function associateUsdc(
  */
 export async function transferUsdc(
   client: Client,
-  { tokenId, from, fromKey, to, units }: {
+  { tokenId, from, fromKey, to, units, memo }: {
     tokenId: string;
     from: string;
     fromKey: string | string[];
     to: string;
     units: bigint;
+    /** Transaction memo (at most 100 bytes): lets a retry find an earlier transfer on the mirror node. */
+    memo?: string;
   },
 ): Promise<string> {
   if (units <= 0n) throw new Error(`transferUsdc: units must be positive, got ${units}`);
-  const tx = new TransferTransaction()
-    .addTokenTransfer(tokenId, from, -units)
-    .addTokenTransfer(tokenId, to, units)
-    .freezeWith(client);
+  if (memo !== undefined && Buffer.byteLength(memo) > 100) throw new Error("transferUsdc: memo is longer than 100 bytes");
+  const tx = new TransferTransaction().addTokenTransfer(tokenId, from, -units).addTokenTransfer(tokenId, to, units);
+  if (memo !== undefined) tx.setTransactionMemo(memo);
+  tx.freezeWith(client);
   for (const key of Array.isArray(fromKey) ? fromKey : [fromKey]) {
     await tx.sign(PrivateKey.fromStringECDSA(key));
   }

@@ -134,6 +134,21 @@ export const mirror = {
   },
 
   /**
+   * The newest successful transaction paid by `accountId` whose memo is exactly `memo` (SDK-form id), or undefined.
+   * Looks at the account's last `limit` crypto transfers: use it before retrying a payment (never double-pay).
+   */
+  async transactionByMemo(env: Env, accountId: string, memo: string, { limit = 100 }: { limit?: number } = {}): Promise<string | undefined> {
+    const { transactions } = await get<{ transactions: { transaction_id: string; memo_base64?: string; result?: string }[] }>(
+      env,
+      `/transactions?account.id=${accountId}&transactiontype=CRYPTOTRANSFER&order=desc&limit=${limit}`,
+    );
+    const hit = transactions.find(
+      (t) => t.result === "SUCCESS" && t.transaction_id.startsWith(`${accountId}-`) && Buffer.from(t.memo_base64 ?? "", "base64").toString("utf8") === memo,
+    );
+    return hit ? toSdkTransactionId(hit.transaction_id) : undefined;
+  },
+
+  /**
    * Mirror data lags consensus by a few seconds. Calls `fn` until it returns a value other than
    * undefined/null/false (errors also count as "not yet"); throws after `attempts` tries.
    */
