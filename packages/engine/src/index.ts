@@ -16,3 +16,15 @@ export { scoreReceivable } from "./score.js";
 export type { Decision, ScoreInput } from "./score.js";
 export { isoDate, verifyInvoiceFields } from "./invoice.js";
 export type { FieldMismatch, InvoiceFields, InvoiceVerification, SubmittedTerms, VerifyOptions } from "./invoice.js";
+export { HoldStore } from "./holds.js";
+export type { Hold } from "./holds.js";
+export { checkOfficerAction, MAX_SELLERS_PER_SHIP, OFFICER_ACTION_KINDS, usdcString } from "./officerPolicy.js";
+export type {
+  CheckOfficerOptions,
+  OfficerAction,
+  OfficerActionKind,
+  OfficerContext,
+  OfficerMandate,
+  OfficerSlab,
+  Verdict,
+} from "./officerPolicy.js";
