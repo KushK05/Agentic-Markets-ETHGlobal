@@ -17,7 +17,12 @@
     "demo": "pnpm -F @casheth/agents demo",
     "seller-agent": "pnpm -F @casheth/seller-agent start",
     "servers": "bash scripts/start-servers.sh",
-    "officer": "pnpm -F @casheth/agents officer"
+    "officer": "pnpm -F @casheth/agents officer",
+    "bridge": "pnpm -F @casheth/bridge start",
+    "treasury:provision": "pnpm -F @casheth/treasury treasury:provision",
+    "treasury:configure": "pnpm -F @casheth/treasury treasury:configure",
+    "treasury:status": "pnpm -F @casheth/treasury treasury:status",
+    "treasury:approve-usdc": "pnpm -F @casheth/treasury treasury:approve-usdc"
   },
   "devDependencies": {
     "@casheth/aqua": "workspace:*",
