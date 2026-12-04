@@ -63,6 +63,9 @@ importers:
       '@casheth/shared':
         specifier: workspace:*
         version: link:../packages/shared
+      '@casheth/treasury':
+        specifier: workspace:*
+        version: link:../packages/treasury
       '@hashgraph/sdk':
         specifier: 2.80.0
         version: 2.80.0(bn.js@5.2.1)(react-native@0.88.1(@babel/core@7.29.13)(@types/react@19.3.0)(bufferutil@4.1.0)(react@18.3.1)(utf-8-validate@5.0.10))

@@ -3,6 +3,7 @@ import type { Env } from "@casheth/shared";
 import type { Ports } from "./cli.js";
 import { buyPriceFeed, DEFAULT_PRICE_FEED_URL } from "./data.js";
 import { accountPrefix, loadMandate } from "./mandate.js";
+import { liveTreasuryPort } from "./treasury.js";
 
 export async function livePorts(env: Env): Promise<Ports> {
   const raw = env as unknown as Record<string, string | undefined>;
@@ -15,5 +16,7 @@ export async function livePorts(env: Env): Promise<Ports> {
     const maxPriceUnits = loadMandate(raw).dataBudgetDailyUsdc;
     ports.data = buyPriceFeed({ url: raw.OFFICER_DATA_URL?.trim() || DEFAULT_PRICE_FEED_URL, accountId, privateKey, maxPriceUnits });
   }
+  const treasury = liveTreasuryPort(raw);
+  if (treasury) ports.treasury = treasury;
   return ports;
 }

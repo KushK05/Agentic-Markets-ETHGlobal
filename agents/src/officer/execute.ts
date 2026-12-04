@@ -11,7 +11,8 @@ import type { ExecResult, PriceSample } from "./types.js";
 
 /** The governed treasury (WP7): instant top-ups execute at once, reviewed ones wait for the owner. */
 export interface TreasuryPort {
-  requestTopUp(route: "instant" | "reviewed", amountUsdc: bigint, ref: Hex): Promise<{ txHash: string; explorer: string }>;
+  /** `txId`: the pending Bloxchain tx id of a reviewed request, for the owner to approve or cancel. */
+  requestTopUp(route: "instant" | "reviewed", amountUsdc: bigint, ref: Hex): Promise<{ txHash: string; explorer: string; txId?: string }>;
 }
 
 /** Paid market data (WP5): `quote` reads the 402 price without paying, `buy` pays from the officer's account. */

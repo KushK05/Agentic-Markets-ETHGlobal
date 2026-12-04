@@ -26,6 +26,7 @@
     "@casheth/engine": "workspace:*",
     "@casheth/hedera": "workspace:*",
     "@casheth/shared": "workspace:*",
+    "@casheth/treasury": "workspace:*",
     "@hashgraph/sdk": "2.80.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "hedera-agent-kit": "3.8.2",
