@@ -2,7 +2,7 @@
  * CashETH MCP server: an OAuth 2.1 resource server (RFC 9728 metadata, audience-bound bearer tokens) exposing the
  * CashETH tools over stateless Streamable HTTP, plus the unauthenticated read API for the dashboard (Ruling R14):
  * `GET /events`, `GET /agents`, `GET /lenders`, `GET /receivables/:id`, `GET /invoices/:keccak`, `GET /health`, and the
- * Cash2ETH reads `GET /officer/decisions`, `GET /holds`, `GET /treasury`.
+ * Cash2ETH reads `GET /officer/decisions`, `GET /holds`, `GET /treasury`, and the bridge's `POST /operator/events`.
  */
 import { ALL_SCOPES } from "@casheth/shared";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
@@ -11,11 +11,13 @@ import { getOAuthProtectedResourceMetadataUrl, mcpAuthMetadataRouter } from "@mo
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { OAuthMetadata } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { jsonSafe } from "./orchestrator/audit.js";
 import { bytes32 } from "./orchestrator/common.js";
 import { ToolError } from "./orchestrator/errors.js";
 import { receivableDetails, type ReceivableDetails } from "./orchestrator/receivables.js";
+import { recordTreasuryEvent } from "./orchestrator/operator.js";
 import { officerDecisions } from "./orchestrator/risk.js";
 import { staleWhileRevalidate } from "./orchestrator/swr.js";
 import type { Orchestrator } from "./orchestrator/types.js";
@@ -38,6 +40,25 @@ export interface McpAppDeps {
   corsOrigins: string[];
   /** Cash2ETH: the bridge app's `GET /status` (WP8), proxied as `GET /treasury`; absent or failing means unavailable. */
   treasuryStatus?: () => Promise<unknown>;
+  /** Cash2ETH: `MCP_OPERATOR_TOKEN`, the bearer the bridge posts treasury events with; unset disables the endpoint. */
+  operatorToken?: string;
+}
+
+/** Constant-time bearer check for the operator endpoint. */
+function operatorAuth(token: string | undefined) {
+  const expected = token ? Buffer.from(`Bearer ${token}`) : undefined;
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!expected) {
+      res.status(503).json({ code: "NOT_CONFIGURED", message: "MCP_OPERATOR_TOKEN is not set" });
+      return;
+    }
+    const got = Buffer.from(req.headers.authorization ?? "");
+    if (got.length !== expected.length || !timingSafeEqual(got, expected)) {
+      res.status(401).json({ code: "UNAUTHORIZED", message: "operator token required" });
+      return;
+    }
+    next();
+  };
 }
 
 /** A fresh MCP server with every tool registered (one per request: the transport is stateless). */
@@ -156,6 +177,16 @@ export function createMcpApp(deps: McpAppDeps): express.Express {
     }
   });
   app.use(read);
+
+  // Cash2ETH bridge events (operator token, not an agent token); same record path as the tools.
+  app.post("/operator/events", operatorAuth(deps.operatorToken), express.json({ limit: "64kb" }), async (req, res) => {
+    try {
+      const { event, duplicate } = await recordTreasuryEvent(o, req.body);
+      res.status(duplicate ? 200 : 201).json(jsonSafe({ duplicate, event }));
+    } catch (err) {
+      sendError(res, err, o);
+    }
+  });
 
   // RFC 9728 protected resource metadata (path-specific, plus the root alias some clients probe first).
   const scopesSupported = [...ALL_SCOPES];

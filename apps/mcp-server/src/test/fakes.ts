@@ -456,7 +456,7 @@ export const OAUTH_METADATA = {
   response_types_supported: ["code"],
 };
 
-export async function testApp(o: Orchestrator = fakeOrchestrator(), extra: { treasuryStatus?: () => Promise<unknown> } = {}) {
+export async function testApp(o: Orchestrator = fakeOrchestrator(), extra: { treasuryStatus?: () => Promise<unknown>; operatorToken?: string } = {}) {
   const issuer = await testIssuer();
   const app = createMcpApp({
     ...extra,
