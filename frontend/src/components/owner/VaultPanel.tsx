@@ -5,15 +5,20 @@ import { useEffect, useRef, useState } from "react";
 import { createVault, vaultInfo, VaultError, type VaultInfo } from "@/lib/passkey/vault";
 import styles from "./Owner.module.css";
 
-export type VaultApi = { info: () => Promise<VaultInfo>; create: () => Promise<{ address: string; mode: string }> };
+/** `create(privateKey?)`: a fresh owner key, or the treasury's existing owner key (from `treasury:provision`). */
+export type VaultApi = { info: () => Promise<VaultInfo>; create: (privateKey?: `0x${string}`) => Promise<{ address: string; mode: string }> };
 
-const defaultApi: VaultApi = { info: () => vaultInfo(), create: () => createVault() };
+const defaultApi: VaultApi = {
+  info: () => vaultInfo(),
+  create: (privateKey) => createVault(undefined, privateKey ? { privateKey } : {}),
+};
 
 export function VaultPanel({ api = defaultApi, onChange }: { api?: VaultApi; onChange?: (info: VaultInfo) => void }) {
   const [info, setInfo] = useState<VaultInfo | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  const [ownerKey, setOwnerKey] = useState("");
   // A parent's inline callback must not re-run the effect (it would poll the vault on every render).
   const changed = useRef(onChange);
   useEffect(() => {
@@ -35,11 +40,12 @@ export function VaultPanel({ api = defaultApi, onChange }: { api?: VaultApi; onC
     };
   }, [api]);
 
-  async function create() {
+  async function create(privateKey?: `0x${string}`) {
     setBusy(true);
     setError(undefined);
     try {
-      await api.create();
+      await (privateKey ? api.create(privateKey) : api.create());
+      setOwnerKey("");
       const i = await api.info();
       setInfo(i);
       changed.current?.(i);
@@ -57,7 +63,7 @@ export function VaultPanel({ api = defaultApi, onChange }: { api?: VaultApi; onC
           Your passkey
         </h2>
         <span className={styles.spacer} />
-        {info?.exists && (
+        {info !== undefined && (
           <button type="button" className={styles.button} onClick={() => setAdvanced((a) => !a)} aria-expanded={advanced}>
             Advanced
           </button>
@@ -71,10 +77,42 @@ export function VaultPanel({ api = defaultApi, onChange }: { api?: VaultApi; onC
             device except the signature.
           </p>
           <div>
-            <button type="button" className={`${styles.button} ${styles.primary}`} onClick={create} disabled={busy}>
+            <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void create()} disabled={busy}>
               {busy ? "Waiting for your passkey…" : "Create passkey"}
             </button>
           </div>
+          {advanced && (
+            <form
+              className={styles.section}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void create(ownerKey.trim() as `0x${string}`);
+              }}
+            >
+              <label className={styles.small} htmlFor="owner-key">
+                Owner key from the treasury setup
+              </label>
+              <p className={styles.small}>
+                If your treasury was set up from the command line, paste its owner key (TREASURY_OWNER_KEY) once: it is
+                locked behind the new passkey on this device. Then remove it from the setup machine.
+              </p>
+              <div className={styles.row}>
+                <input
+                  id="owner-key"
+                  className={styles.mono}
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={ownerKey}
+                  onChange={(e) => setOwnerKey(e.target.value)}
+                  placeholder="0x…"
+                />
+                <button type="submit" className={styles.button} disabled={busy || !ownerKey.trim()}>
+                  Use this key
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
       {info?.exists && (

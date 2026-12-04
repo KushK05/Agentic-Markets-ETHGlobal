@@ -36,4 +36,14 @@ describe("VaultPanel", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Create passkey" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The operation was cancelled");
   });
+
+  it("can protect the treasury's existing owner key with the new passkey", async () => {
+    const create = vi.fn(async () => ({ address: ADDRESS, mode: "prf" }));
+    const api: VaultApi = { info: async () => ({ exists: false }), create };
+    render(<VaultPanel api={api} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Advanced" }));
+    await userEvent.type(screen.getByLabelText("Owner key from the treasury setup"), `0x${"4c".repeat(32)}`);
+    await userEvent.click(screen.getByRole("button", { name: "Use this key" }));
+    expect(create).toHaveBeenCalledWith(`0x${"4c".repeat(32)}`);
+  });
 });

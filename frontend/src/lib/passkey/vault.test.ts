@@ -1,3 +1,4 @@
+import { privateKeyToAccount } from "viem/accounts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   UNLOCK_MS,
@@ -98,6 +99,22 @@ describe("vault with PRF", () => {
     await createVault(d);
     const other = { ...d, credentials: fakeCredentials({ prf: true, secret: 8 }) };
     await expect(unlock(other)).rejects.toThrow(/cannot open/);
+  });
+
+  it("can adopt an existing owner key (the treasury setup key) instead of generating one", async () => {
+    const creds = fakeCredentials({ prf: true });
+    const { d, storage } = deps(creds);
+    const { address } = await createVault(d, { privateKey: KEY });
+    expect(address).toBe(privateKeyToAccount(KEY).address);
+    expect(JSON.stringify(storage.peek())).not.toContain("4c4c");
+    expect((await unlock(d)).address).toBe(address);
+  });
+
+  it("refuses a malformed owner key before any passkey prompt", async () => {
+    const creds = fakeCredentials({ prf: true });
+    const { d } = deps(creds);
+    await expect(createVault(d, { privateKey: "0x1234" as `0x${string}` })).rejects.toThrow(/32-byte/);
+    expect(creds.create).not.toHaveBeenCalled();
   });
 
   it("refuses a second vault on the same device", async () => {

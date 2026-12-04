@@ -219,8 +219,17 @@ export async function vaultInfo(d: VaultDeps = browserDeps()): Promise<VaultInfo
   return r ? { exists: true, address: r.address, mode: r.mode } : { exists: false };
 }
 
-/** Creates the passkey and the owner key. Refuses if a vault already exists (one owner per device). */
-export async function createVault(d: VaultDeps = browserDeps()): Promise<{ address: Address; mode: VaultMode }> {
+/**
+ * Creates the passkey and the owner key. Refuses if a vault already exists (one owner per device).
+ *
+ * `privateKey` adopts an existing owner key instead of generating one: the treasury is minted and configured by the
+ * owner EOA from the CLI (`TREASURY_OWNER_KEY`), so the owner pastes that key here once and then deletes it from `.env`.
+ */
+export async function createVault(d: VaultDeps = browserDeps(), opts: { privateKey?: Hex } = {}): Promise<{ address: Address; mode: VaultMode }> {
+  if (opts.privateKey !== undefined) {
+    if (!/^0x[0-9a-fA-F]{64}$/.test(opts.privateKey)) throw new VaultError("the owner key must be a 0x-prefixed 32-byte hex private key");
+    await guarded("reading the owner key", () => privateKeyToAccount(opts.privateKey!));
+  }
   if (await guarded("reading the vault", () => d.storage.get())) throw new VaultError("a vault already exists on this device");
   const cred = await guarded("creating the passkey", () =>
     d.credentials.create({
@@ -242,7 +251,7 @@ export async function createVault(d: VaultDeps = browserDeps()): Promise<{ addre
   const credentialId = toBase64Url((cred as PublicKeyCredential).rawId);
   const created = prfOf(cred);
 
-  const privateKey = generatePrivateKey();
+  const privateKey = opts.privateKey ?? generatePrivateKey();
   const address = privateKeyToAccount(privateKey).address;
   let mode: VaultMode;
   let key: CryptoKey;
