@@ -510,6 +510,7 @@ export function registerTools(server: McpServer, o: Orchestrator): void {
             txHash: z.string().max(120).optional(),
             hashscan: z.string().max(300).optional(),
             ref: z.string().max(120).optional(),
+            amount: amount.optional(),
             error: z.string().max(400).optional(),
           }),
         )

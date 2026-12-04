@@ -296,6 +296,25 @@ describe("record_officer_decision and GET /officer/decisions", () => {
   });
 });
 
+describe("record_officer_decision data purchases", () => {
+  it("records a DataPurchased event for each paid buy_data, which get_officer_context then counts", async () => {
+    const { app, tokens, o } = await setup();
+    o.stats.lenders = [];
+    await callTool(app, tokens.lender, "record_officer_decision", {
+      cycleId: "cycle-data",
+      proposals: [{ kind: "buy_data", service: "price-feed", rationale: "stale" }],
+      verdicts: [{ kind: "buy_data", ok: true }],
+      executed: [{ kind: "buy_data", ref: "0.0.5005@1800000000.000000001", amount: "500000", hashscan: "https://hashscan.io/testnet/transaction/0.0.5005@1800000000.000000001" }],
+      rationale: "price feed is a day old",
+      idempotencyKey: "decision-key-data",
+    });
+    const purchased = o.events.list().filter((e) => e.type === "DataPurchased");
+    expect(purchased).toEqual([expect.objectContaining({ agent: lender, amount: "500000", txId: "0.0.5005@1800000000.000000001", service: "price-feed", cycleId: "cycle-data" })]);
+    const { json } = await callTool(app, tokens.lender, "get_officer_context", {});
+    expect(json).toMatchObject({ dataSpentToday: "500000" });
+  });
+});
+
 describe("GET /treasury", () => {
   it("proxies the bridge status and reports unavailable when the bridge is down", async () => {
     const up = await testApp(fakeOrchestrator(), { treasuryStatus: async () => ({ account: "0xabc", pending: [] }) });

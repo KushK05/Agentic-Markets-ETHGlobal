@@ -233,7 +233,7 @@ In: `{}`. Out (USDC amounts as unit strings):
 ```
 
 ### `record_officer_decision` (Cash2ETH)
-In: `{ cycleId, signals?, proposals[], verdicts: { kind, ok, reason?, route? }[], executed: { kind, txHash?, hashscan?, ref?, error? }[], rationale (≤ 4000) }`. Records `OfficerDecision`. The local event keeps everything; the HCS copy drops `rationale`, `proposals`, `verdicts`, `signals` and `executed` and carries `cycleId`, `kinds` (`ship_credit:ok`, `ship_credit:rejected`, ...), `actionsProposed`, `actionsAllowed`, `actionsExecuted`, `txHashes` and `rationaleHash` (keccak256 of the rationale). Out: `{ cycleId, seq, rationaleHash, hcsSequence? }`.
+In: `{ cycleId, signals?, proposals[], verdicts: { kind, ok, reason?, route? }[], executed: { kind, txHash?, hashscan?, ref?, amount?, error? }[], rationale (≤ 4000) }`. Each executed `buy_data` with an `amount` first records a `DataPurchased` event (`service`, `amount`, `txId` = the Hedera transaction id in `ref`, `hashscan`), which `get_officer_context` counts in `dataSpentToday`. Then it records `OfficerDecision`. The local event keeps everything; the HCS copy drops `rationale`, `proposals`, `verdicts`, `signals` and `executed` and carries `cycleId`, `kinds` (`ship_credit:ok`, `ship_credit:rejected`, ...), `actionsProposed`, `actionsAllowed`, `actionsExecuted`, `txHashes` and `rationaleHash` (keccak256 of the rationale). Out: `{ cycleId, seq, rationaleHash, hcsSequence? }`.
 
 ---
 

@@ -6,7 +6,8 @@
  * - `mark_overdue`: `CreditFacility.markOverdue(id)` from the caller's own key when the server holds it, else from
  *   the coordinator (the contract lets anyone call it from `dueDate + 7 days`).
  * - `get_officer_context`: everything the officer needs in one call, amounts as USDC unit strings.
- * - `record_officer_decision`: one officer cycle into the audit trail (full text locally, hashes on HCS).
+ * - `record_officer_decision`: one officer cycle into the audit trail (full text locally, hashes on HCS), plus a
+ *   `DataPurchased` event per paid x402 data purchase it reports (counted against the daily data budget).
  */
 import { slabsOf } from "@casheth/aqua";
 import type { Hold } from "@casheth/engine";
@@ -186,7 +187,7 @@ export type OfficerDecisionInput = {
   signals?: Record<string, unknown>[];
   proposals: Record<string, unknown>[];
   verdicts: { kind: string; ok: boolean; reason?: string; route?: string }[];
-  executed: { kind: string; txHash?: string; hashscan?: string; ref?: string; error?: string }[];
+  executed: { kind: string; txHash?: string; hashscan?: string; ref?: string; amount?: string; error?: string }[];
   rationale: string;
 };
 
@@ -195,6 +196,19 @@ export type OfficerDecisionInput = {
  * executed tx hashes and `rationaleHash` (keccak256 of the full rationale), within one 1024-byte message.
  */
 export async function recordOfficerDecision(o: Orchestrator, caller: Caller, input: OfficerDecisionInput) {
+  // Paid data first, so the decision's own seq comes after the purchases it reports.
+  for (const e of input.executed) {
+    if (e.kind !== "buy_data" || e.error || !e.amount) continue;
+    await record(o, {
+      type: "DataPurchased",
+      service: "price-feed",
+      cycleId: input.cycleId,
+      amount: e.amount,
+      ...(e.ref ? { txId: e.ref } : {}),
+      ...(e.hashscan ? { hashscan: e.hashscan } : {}),
+      ...actor(caller),
+    });
+  }
   const rationaleHash = keccak256(toHex(input.rationale));
   const txHashes = input.executed.map((e) => e.txHash).filter((h): h is string => typeof h === "string").slice(0, 6);
   const event = await record(o, {
