@@ -705,3 +705,25 @@ Notes on this run:
 Not done for PO-1003: the x402 payment and commit, the two rejected asks (`TX_LIMIT_EXCEEDED`, `AGENT_BUDGET_EXCEEDED`), the repayment, and the verification line of `scripts/c9-invoice-verify.ts`. Step 6 (trader volume) is not part of the runner.
 
 Note on the run. It took 13 launches of `pnpm demo` between 22:38 and 00:51 (local time) because Hashio kept rejecting calls in bursts, both sends and reads: `RPC Request failed` (HTTP 400 on `eth_getBlockByNumber`, and HTTP 500 on `eth_sendRawTransaction` with `Mirror node upstream failure: statusCode=502`), `Missing or invalid parameters. Double check you have provided the correct parameters.` (HTTP 400 on valid `eth_call`s), `Error occurred during transaction simulation: Request failed with status code 502`, an MCP `Request timed out` (-32001) while `get_quotes` scanned the strategies, and a 10 s timeout of the authorization server's KYA read that turned into HTTP 500 on a token request. The first launches died on those errors. The runner then gained retries (`@casheth/hedera` `relayRetry`: 2 s to 16 s backoff, five tries, an OK response is never retried), idempotent reruns (an already open strategy, a funded facility and an expired reservation are recognised rather than redone) and longer timeouts, which carried the run through step 5. The research payment then failed in the control plane (`Failed to create payment payload: Cannot read properties of undefined (reading 'encode')`, before this branch was rebased onto the two-phase x402 change) and the reservation expired unpaid; later launches stopped on the stale reservation (`WALLET_BUSY`), and the last one was stopped at the 00:51 cutoff. No transaction was sent twice. The same funding, spend and repayment steps are proven on PO-1002 in the "C4 funding" and "C5 spend (x402)" sections above.
+
+## Cash2ETH (ETHGlobal Agentic Markets)
+
+Every new on-chain action of the Cash2ETH build, on both chains. Hedera links are checked by `pnpm verify:evidence` (mirror node). Base Sepolia links are on [sepolia.basescan.org](https://sepolia.basescan.org). No Hedera contract was redeployed for Cash2ETH.
+
+> **Status: pending the live runs.** Each first live run moves testnet funds and waits for the owner's go-ahead (`CASH2ETH_BUILD.md` §4.3): the officer's first executed cycle, the first x402 data purchase, the treasury provision and allowance, the bridge reserve account and its first payout. Rows are filled in as each runs; nothing below is a placeholder for an action that happened.
+
+### Hedera testnet: Credit Officer
+
+| Action | Link | Notes |
+|---|---|---|
+| Officer HCS-14 identity published to the audit topic | pending | `deployments/testnet/officer.json` |
+| x402 `/price-feed` purchase from the officer's account | pending | `DataPurchased` |
+| Allowed `ship_credit` (Aqua credit strategy shipped) | pending | `OfficerDecision` HCS message: pending |
+| Rejected proposal (policy reason on HCS and `/officer`) | pending | `OfficerDecision` HCS message: pending |
+| `mark_overdue` (`CreditFacility.markOverdue`) | pending | |
+| `place_hold` + a worker's `reserve_spend` rejected with `FACILITY_ON_HOLD` | pending | `SpendRejected` HCS message: pending |
+| Bridged top-up payout (`c2e:<ref>` memo) | pending | `TreasuryTopUpBridged` HCS message: pending |
+
+### Base Sepolia: Bloxchain treasury
+
+See [BLOXCHAIN.md](BLOXCHAIN.md) §6: mint, guard batch, role batch, USDC allowance, allowed instant top-up, reviewed request + owner approval, cancellation, and the two rejected-on-chain attempts. All pending.
