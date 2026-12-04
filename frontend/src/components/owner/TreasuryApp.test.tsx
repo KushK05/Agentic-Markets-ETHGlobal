@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 import type { Decision, TreasuryView, WireMetaTx } from "@/lib/treasury/api";
+import fixture from "@/lib/treasury/fixtures/approve-meta.json";
 import { TreasuryApp, type TreasuryDeps } from "./TreasuryApp";
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
@@ -13,7 +14,7 @@ const BASE_TX = `0x${"cc".repeat(32)}`;
 
 const treasury: TreasuryView = {
   available: true,
-  account: "0x00000000000000000000000000000000000000aa",
+  account: fixture.account,
   owner: owner.address,
   usdcBalance: "40",
   allowance: "25.5",
@@ -24,7 +25,7 @@ const treasury: TreasuryView = {
   ],
   flows: [],
   open: true,
-  topUp: "0x11",
+  topUp: fixture.topUp,
 };
 
 const decisions: Decision[] = [
@@ -32,11 +33,11 @@ const decisions: Decision[] = [
 ];
 
 function deps(over: Partial<TreasuryDeps> = {}) {
-  const unsigned: WireMetaTx = { txRecord: { txId: "7" }, params: { signer: owner.address, handlerContract: "0xaa" }, message: `0x${"ab".repeat(32)}`, signature: "0x" };
+  const unsigned = fixture.unsigned as unknown as WireMetaTx;
   const d: TreasuryDeps = {
     treasury: vi.fn(async () => treasury),
     decisions: vi.fn(async () => decisions),
-    build: vi.fn(async () => ({ unsigned, typedData: {} })),
+    build: vi.fn(async () => ({ unsigned, typedData: fixture.typedData })),
     submit: vi.fn(async () => ({ kind: "approveMeta", txHash: BASE_TX, explorer: `https://sepolia.basescan.org/tx/${BASE_TX}` })),
     unlock: vi.fn(async () => owner),
     vault: { info: async () => ({ exists: true, address: owner.address, mode: "prf" }), create: async () => ({ address: owner.address, mode: "prf" }) },
@@ -75,8 +76,16 @@ describe("TreasuryApp", () => {
   it("shows why an action failed and does not submit", async () => {
     const d = deps({ unlock: vi.fn(async () => privateKeyToAccount(`0x${"5d".repeat(32)}`)) });
     render(<TreasuryApp deps={d} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/is not the treasury owner/)).toBeInTheDocument();
+    expect(d.submit).not.toHaveBeenCalled();
+  });
+
+  it("refuses to sign when the bridge returns a different action than the one clicked", async () => {
+    const d = deps();
+    render(<TreasuryApp deps={d} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" })); // the bridge fake always returns an approval
+    expect(await screen.findByText(/not a cancel of a reviewed top-up/)).toBeInTheDocument();
     expect(d.submit).not.toHaveBeenCalled();
   });
 

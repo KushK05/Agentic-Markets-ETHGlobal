@@ -2,10 +2,11 @@ import { privateKeyToAccount } from "viem/accounts";
 import { recoverAddress } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import { buildMeta, rationaleFor, signMeta, submitMeta, unitsToDecimal, usd, type Decision, type WireMetaTx } from "./api";
+import fixture from "./fixtures/approve-meta.json";
 
 const owner = privateKeyToAccount(`0x${"4c".repeat(32)}`);
-const DIGEST = `0x${"ab".repeat(32)}` as const;
-const unsigned = (signer: string): WireMetaTx => ({ txRecord: { txId: "7" }, params: { signer, handlerContract: "0xaa" }, message: DIGEST, signature: "0x" });
+const built = { unsigned: fixture.unsigned as unknown as WireMetaTx, typedData: fixture.typedData };
+const expectation = { kind: "approve" as const, txId: "7", account: fixture.account, topUp: fixture.topUp, chainId: 84532 };
 
 describe("money formatting", () => {
   it("formats decimal USDC as dollars", () => {
@@ -23,11 +24,14 @@ describe("money formatting", () => {
 
 describe("signMeta", () => {
   it("signs the raw digest, recoverable to the owner", async () => {
-    const signed = await signMeta(owner, unsigned(owner.address.toLowerCase()));
-    expect(await recoverAddress({ hash: DIGEST, signature: signed.signature as `0x${string}` })).toBe(owner.address);
+    const signed = await signMeta(owner, built, expectation);
+    expect(await recoverAddress({ hash: built.unsigned.message as `0x${string}`, signature: signed.signature as `0x${string}` })).toBe(owner.address);
   });
   it("refuses when the vault key is not the signer the meta-transaction names", async () => {
-    await expect(signMeta(owner, unsigned("0x0000000000000000000000000000000000000001"))).rejects.toThrow(/not the treasury owner/);
+    await expect(signMeta(privateKeyToAccount(`0x${"5d".repeat(32)}`), built, expectation)).rejects.toThrow(/not the treasury owner/);
+  });
+  it("refuses to sign a meta-transaction other than the one the owner clicked", async () => {
+    await expect(signMeta(owner, built, { ...expectation, kind: "cancel" })).rejects.toThrow(/not a cancel/);
   });
 });
 
@@ -46,6 +50,6 @@ describe("bridge calls", () => {
     expect(f.mock.calls[0][0]).toBe("http://localhost:4040/meta/build");
     expect(JSON.parse(String(f.mock.calls[0][1]?.body))).toEqual({ kind: "approve", txId: "7" });
     const bad = vi.fn(async () => new Response(JSON.stringify({ error: "tx 7 is COMPLETED, not PENDING" }), { status: 409 }));
-    await expect(submitMeta(unsigned("0x1"), bad)).rejects.toThrow(/not PENDING/);
+    await expect(submitMeta(built.unsigned, bad)).rejects.toThrow(/not PENDING/);
   });
 });

@@ -3,11 +3,13 @@
  * officer's decisions and holds, and the bridge's meta-transaction endpoints (`POST /meta/build`, `POST /meta/submit`).
  *
  * The owner signs the meta-transaction's raw EIP-712 digest (`unsigned.message`) with the vault key: the contract
- * recovers the signer from that digest (never a `personal_sign` message). Amounts: `usdcBalance`, `allowance`, caps
+ * recovers the signer from that digest (never a `personal_sign` message). The digest is recomputed and the action
+ * checked in the browser first (`metatx.ts`). Amounts: `usdcBalance`, `allowance`, caps
  * and `pending[].amountUsdc` are decimal USDC strings; `bridged[].amount` is USDC base units. No BigInt literals
  * (the frontend targets ES2017).
  */
 import { API_URL } from "@/lib/admin/api";
+import { verifyOwnerMeta, type Expectation } from "./metatx";
 
 export const BRIDGE_URL = process.env.NEXT_PUBLIC_BRIDGE_URL || "http://localhost:4040";
 
@@ -101,12 +103,16 @@ export async function submitMeta(metaTx: WireMetaTx, f: FetchImpl = defaultFetch
 
 export type DigestSigner = { address: string; sign: (args: { hash: `0x${string}` }) => Promise<`0x${string}`> };
 
-/** Signs the meta-transaction's EIP-712 digest with the owner key; refuses if the vault is not the signer it names. */
-export async function signMeta(account: DigestSigner, unsigned: WireMetaTx): Promise<WireMetaTx> {
-  if (unsigned.params.signer.toLowerCase() !== account.address.toLowerCase()) {
-    throw new Error(`this passkey's key (${account.address}) is not the treasury owner (${unsigned.params.signer})`);
+/**
+ * Signs the bridge-built meta-transaction's EIP-712 digest with the owner key, after checking that it is exactly the
+ * action `expect` describes and that the vault key is the signer it names.
+ */
+export async function signMeta(account: DigestSigner, built: { unsigned: WireMetaTx; typedData: unknown }, expect: Expectation): Promise<WireMetaTx> {
+  const { unsigned } = built;
+  if (String(unsigned.params?.signer).toLowerCase() !== account.address.toLowerCase()) {
+    throw new Error(`this passkey's key (${account.address}) is not the treasury owner (${String(unsigned.params?.signer)})`);
   }
-  if (!/^0x[0-9a-fA-F]{64}$/.test(unsigned.message)) throw new Error("the meta-transaction has no digest to sign");
+  verifyOwnerMeta(unsigned, built.typedData, expect);
   return { ...unsigned, signature: await account.sign({ hash: unsigned.message as `0x${string}` }) };
 }
 

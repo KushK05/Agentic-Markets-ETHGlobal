@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { unlock as unlockVault } from "@/lib/passkey/vault";
+import { BASE_SEPOLIA_CHAIN_ID } from "@/lib/treasury/metatx";
 import {
   buildMeta,
   fetchDecisions,
@@ -81,13 +82,13 @@ export function TreasuryApp({ deps = defaultDeps }: { deps?: TreasuryDeps }) {
     };
   }, [load, deps.intervalMs]);
 
-  async function act(kind: "approve" | "cancel", p: PendingTopUp) {
+  async function act(kind: "approve" | "cancel", p: PendingTopUp, t: { account: string; topUp: string }) {
     setBusy(`${kind}:${p.txId}`);
     setActionError(undefined);
     try {
       const account = await deps.unlock();
-      const { unsigned } = await deps.build({ kind, txId: p.txId });
-      const signed = await signMeta(account, unsigned);
+      const built = await deps.build({ kind, txId: p.txId });
+      const signed = await signMeta(account, built, { kind, txId: p.txId, account: t.account, topUp: t.topUp, chainId: BASE_SEPOLIA_CHAIN_ID });
       const result = await deps.submit(signed);
       setDone((d) => [{ kind, amountUsdc: p.amountUsdc, ref: p.ref, result }, ...d]);
       await load();
@@ -155,10 +156,10 @@ export function TreasuryApp({ deps = defaultDeps }: { deps?: TreasuryDeps }) {
                       <span className={styles.amount}>{usd(p.amountUsdc)}</span>
                       <span className={styles.muted}>requested by your Credit Officer</span>
                       <span className={styles.spacer} />
-                      <button className={`${styles.button} ${styles.primary}`} disabled={!!busy} onClick={() => void act("approve", p)}>
+                      <button className={`${styles.button} ${styles.primary}`} disabled={!!busy} onClick={() => void act("approve", p, live)}>
                         {busy === `approve:${p.txId}` ? "Approving…" : "Approve"}
                       </button>
-                      <button className={`${styles.button} ${styles.danger}`} disabled={!!busy} onClick={() => void act("cancel", p)}>
+                      <button className={`${styles.button} ${styles.danger}`} disabled={!!busy} onClick={() => void act("cancel", p, live)}>
                         {busy === `cancel:${p.txId}` ? "Cancelling…" : "Cancel"}
                       </button>
                     </div>
