@@ -16,7 +16,8 @@
     "test:scripts": "vitest run scripts",
     "demo": "pnpm -F @casheth/agents demo",
     "seller-agent": "pnpm -F @casheth/seller-agent start",
-    "servers": "bash scripts/start-servers.sh"
+    "servers": "bash scripts/start-servers.sh",
+    "officer": "pnpm -F @casheth/agents officer"
   },
   "devDependencies": {
     "@casheth/aqua": "workspace:*",
