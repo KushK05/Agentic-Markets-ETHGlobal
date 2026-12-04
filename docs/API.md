@@ -354,6 +354,19 @@ The bridge app's `GET /status` (`BRIDGE_URL`, default `http://127.0.0.1:4040`) w
 
 ---
 
+### `POST /operator/events` (Cash2ETH, operator token)
+For the bridge relayer, which is not a KYA agent and so holds no MCP token. `Authorization: Bearer $MCP_OPERATOR_TOKEN`; `503` when `MCP_OPERATOR_TOKEN` is unset, `401` for a wrong token. Body, one of:
+`{ type: "TreasuryTopUpBridged", key, ref, amount, reviewed, baseTx, baseExplorer, hederaRecipient, txId, hashscan }` or
+`{ type: "TreasuryTopUpRequested" | "TreasuryTopUpApproved" | "TreasuryTopUpCancelled", key, ref?, amount?, bloxTxId?, baseTx, baseExplorer, account? }`
+(`amount` in USDC units, `key` unique per event, e.g. `baseTx:logIndex`). The event is recorded like any tool's (local store + HCS). `201` with the event when new, `200` with the stored event when `key` was already recorded, `400 BAD_INPUT` otherwise.
+
+### Bridge relayer API (Cash2ETH, `apps/bridge`, port 4040)
+No auth; CORS from `CORS_ORIGINS`. The bridge holds the treasury's broadcaster key, so it only ever *submits* what someone with a role signed, and only these actions:
+- `GET /health` → `{ ok, account, topUp }`.
+- `GET /status` → the treasury snapshot (`packages/treasury` `treasuryStatus`: owner, broadcasters, recovery, time lock, roles, whitelists, `usdcBalance`, `allowance`, `caps`, `pending[{ txId, amountUsdc, ref, requester, releaseTime }]`, `flows[{ name, open, missing }]`, `open`; decimal USDC strings) plus `reserve`, `hederaRecipient` and `bridged[{ key, ref, amount (units), reviewed, baseTx, baseExplorer, hederaTxId?, hashscan?, paidAt? }]` (last 20). `502` with `{ error, account, bridged }` when the chain read fails.
+- `POST /meta/build` `{ kind: "approve" | "cancel", txId }` or `{ kind: "allowance", amountUsdc }` → `{ unsigned, typedData }`: the unsigned meta-transaction (bigints as decimal strings) the owner signs. The owner app recomputes the EIP-712 digest from `unsigned` and checks the action before signing (`frontend/src/lib/treasury/metatx.ts`).
+- `POST /meta/submit` `{ metaTx }` (signed, bigints as strings) → `{ kind, txHash, explorer, txId? }`. Accepted only for this treasury account and only: an instant top-up (`Cash2EthTopUp.topUpInstant`) or the USDC allowance to TopUp through `requestAndApproveExecution`, or the meta-approve / meta-cancel of a **PENDING** reviewed top-up. `403` for any other handler, target or selector (config batches never go through the bridge), `404` unknown Bloxchain tx, `409` not pending, `400` malformed, `502` when the chain refuses (the revert reason is in `error`).
+
 ## 5. Error codes
 
 Tool errors are `{ code, message, ...details }`. The codes are the shared names (BUILD.md §12.2; the contracts revert with the same names):
