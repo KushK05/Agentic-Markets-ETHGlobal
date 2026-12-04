@@ -24,3 +24,4 @@ __pycache__/
 # sdd scratch
 .superpowers/
 agents/data/
+apps/bridge/data/

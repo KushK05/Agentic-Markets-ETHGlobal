@@ -49,3 +49,4 @@ export {
 } from "./review.js";
 export { approveParams, buildUsdcApproval, readAllowance, signUsdcApproval, APPROVE_GAS, type AllowanceTarget } from "./allowance.js";
 export { treasuryStatus, formatStatus, TOPUP_ABI, type TreasuryStatus } from "./status.js";
+export { txStatusName } from "@bloxchain/sdk";
