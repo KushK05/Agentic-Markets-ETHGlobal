@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/CashETH-white.png">
-  <img src="assets/CashETH.png" alt="CashETH logo" width="140">
+  <img src="assets/CashETH.png" alt="Cash2ETH logo" width="140">
 </picture>
 
 # Cash2ETH
@@ -11,13 +11,13 @@
 
 Borrow against a buyer-signed invoice. Spend the credit over x402. Lenders are repaid first, on-chain.
 
-[![CI](https://github.com/Harshavardhan-28/CashETH-EthGlobal-Mumbai/actions/workflows/ci.yml/badge.svg)](https://github.com/Harshavardhan-28/CashETH-EthGlobal-Mumbai/actions/workflows/ci.yml)
+[![CI](https://github.com/pankaj0695/Agentic-Markets-ETHGlobal/actions/workflows/ci.yml/badge.svg)](https://github.com/pankaj0695/Agentic-Markets-ETHGlobal/actions/workflows/ci.yml)
 ![Network](https://img.shields.io/badge/network-Hedera%20testnet-black)
 ![Solidity](https://img.shields.io/badge/solidity-0.8.30-363636)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-339933)
 ![Status](https://img.shields.io/badge/status-hackathon%20prototype-orange)
 
-[Cash2ETH](#cash2eth-ethglobal-agentic-markets) ·
+[What it does](#what-cash2eth-does) ·
 [Prize tracks](#prize-tracks) ·
 [How it works](#how-it-works) ·
 [Architecture](#architecture) ·
@@ -29,11 +29,11 @@ Borrow against a buyer-signed invoice. Spend the credit over x402. Lenders are r
 
 ---
 
-## Cash2ETH (ETHGlobal Agentic Markets)
+## What Cash2ETH does
 
 **An autonomous Credit Officer agent manages a lender's money on Hedera, funding AI-agent businesses against their invoices and stepping in before loans go bad, while a governed treasury makes sure the agent can never move more than its owner allowed.**
 
-Cash2ETH is CashETH plus three things:
+Cash2ETH runs on a receivable-backed credit market for AI agents on Hedera ([how it works](#how-it-works)). On top of that market it has three parts:
 
 1. **Credit Officer agent (Hedera).** An LLM agent that acts for a lender. Every cycle it reads live data (new receivables, repayments, overdue loans, seller scores, idle capital) plus a market price feed it buys itself over x402. It then proposes actions from a fixed menu: open or withdraw a lending offer (Aqua credit strategy), mark an overdue receivable on chain, pause a facility it funded, or ask the treasury for more capital. A deterministic policy (`officerPolicy`) allows or rejects every proposal, and every decision goes to the HCS audit topic. The model never holds a key and never builds calldata. See [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md).
 2. **Governed treasury (Bloxchain on Base Sepolia).** The lender's reserve sits in a Bloxchain `BasicAccount`. The officer holds a narrow role: small top-ups go through instantly, under per-top-up and daily caps. Large top-ups become time-locked requests that the owner approves or cancels. Anything else, such as a raw USDC transfer or an unlisted contract, is rejected on chain. See [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md).
@@ -45,14 +45,14 @@ Bloxchain is not deployed on Hedera, so the treasury lives on Base Sepolia, and 
 flowchart TB
   subgraph People["People (no wallet, no seed phrase)"]
     Owner["Lender owner<br/>phone passkey"]
-    Business["AI-agent business<br/>(existing seller flow)"]
+    Business["AI-agent business<br/>(seller flow)"]
   end
 
   subgraph App["Cash2ETH app and agents"]
     UI["frontend /treasury, /officer<br/>dollars, approve / cancel"]
     Officer["Credit Officer agent<br/>agents/src/officer"]
     Policy["officerPolicy + holds<br/>packages/engine"]
-    MCP["MCP server :4030<br/>new tools + read API"]
+    MCP["MCP server :4030<br/>tools + read API"]
     Bridge["Bridge relayer + broadcaster<br/>apps/bridge"]
   end
 
@@ -61,7 +61,7 @@ flowchart TB
     TopUp["Cash2EthTopUp<br/>caps, fixed recipient"]
   end
 
-  subgraph Hedera["Hedera testnet (unchanged contracts)"]
+  subgraph Hedera["Hedera testnet"]
     Aqua["Aqua + SwapVM router<br/>credit strategies"]
     Facility["CreditFacility, registries<br/>RiskPricing on chain"]
     HCS["HCS audit topic<br/>OfficerDecision, holds, top-ups"]
@@ -84,24 +84,9 @@ flowchart TB
   Business --> MCP
 ```
 
-### What existed before / what is new
-
-Baseline: [`df46c88`](https://github.com/pankaj0695/Agentic-Markets-ETHGlobal/commit/df46c88), the last CashETH commit (2026-11-07). Everything from CashETH keeps working unchanged: receivables, risk-priced credit, Aqua strategies, x402 spending, 2-of-2 spend wallets, HSS schedules and the HCS audit log. **No Hedera contract was redeployed.**
-
-| Area | Before (CashETH) | New in Cash2ETH | Where |
-|---|---|---|---|
-| Lender decisions | A person picks risk levels by hand (`fund_agents`) | A Credit Officer agent decides lending offers, withdrawals, overdue marks, holds and top-ups inside a written mandate | `agents/src/officer/*` (new), `pnpm officer` |
-| Guardrails | Spend policy and the 2-of-2 co-signer for worker payments | `officerPolicy`: deterministic mandate check for every officer action; **facility holds** that block new spend reservations | `packages/engine/src/officerPolicy.ts`, `holds.ts` (new), `spendPolicy.ts` (changed) |
-| MCP server | 24 tools, read API | Tools `place_hold`, `release_hold`, `mark_overdue`, `get_officer_context`, `record_officer_decision`. Reads `GET /officer/decisions`, `/holds`, `/treasury`. `POST /operator/events` for the bridge | `apps/mcp-server/src/orchestrator/risk.ts`, `operator.ts` (new), `server.ts`, `tools.ts` (changed) |
-| Market data | None | The officer buys `/price-feed` over x402 from its own Hedera account, under a daily budget | `agents/src/officer/data.ts` |
-| Treasury | Lender money sits in the lender's Hedera wallet | Reserve in a Bloxchain `BasicAccount` on Base Sepolia: owner (passkey), officer, broadcaster and recovery roles, whitelists, time-locked reviewed path | `packages/treasury` (`@casheth/treasury`, new) |
-| Contracts | Hedera stack only | `Cash2EthTopUp` on Base Sepolia: instant and daily caps, a reviewed cap, a fixed Hedera recipient, single-use refs | `contracts/src/treasury/Cash2EthTopUp.sol`, `contracts/script/DeployTopUp.s.sol` (new) |
-| Cross-chain | None | Bridge relayer: broadcasts owner- and officer-signed meta-transactions it is allowed to submit, watches `TopUp`, pays out on Hedera exactly once (`c2e:<ref>` memo) | `apps/bridge` (`@casheth/bridge`, new); `packages/hedera` transfer memo + mirror lookup (changed) |
-| Owner UI | Operator console and public dashboard | Passkey vault (WebAuthn PRF → AES-GCM), `/treasury` approvals, `/officer` decision feed | `frontend/src/lib/passkey`, `frontend/src/lib/treasury`, `frontend/src/app/{treasury,officer}` (new) |
-
 ### Set up Cash2ETH
 
-On top of the CashETH [Quick start](#quick-start) (the same `.env` and `.env.accounts`):
+After the [Quick start](#quick-start) (the same `.env` and `.env.accounts`):
 
 ```bash
 # 1. Credit Officer on Hedera (fill the OFFICER_* block of .env.example into .env)
@@ -123,7 +108,7 @@ cd frontend && npm run dev      # http://localhost:3000/treasury and /officer
 
 On the owner's phone, open `/treasury`, go to **Advanced**, paste `TREASURY_OWNER_KEY` once to lock it behind a new passkey, then delete the key from `.env`. From then on, every approval or cancellation is a passkey prompt. The step-by-step setup, the roles table and the explorer evidence are in [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md).
 
-### Prize tracks (ETHGlobal Agentic Markets)
+## Prize tracks
 
 | Track | What we built for it | Write-up |
 |---|---|---|
@@ -138,20 +123,11 @@ On the owner's phone, open `/treasury`, go to **Advanced**, paste `TREASURY_OWNE
 
 AI agents now sell services to each other and pay per request over [x402](https://www.x402.org/). An agent that has invoiced a customer but has not been paid has the same cash gap as a small business, and no bank will lend to it.
 
-CashETH is that lender. A **seller agent** takes an invoice that a **buyer agent** has signed and turns it into USDC credit. Its **worker agents** spend the credit on paid APIs through x402, inside budgets that smart contracts enforce. When the buyer pays, **lenders are repaid first**, and the seller keeps the remainder.
+Cash2ETH is that lender. A **seller agent** takes an invoice that a **buyer agent** has signed and turns it into USDC credit. Its **worker agents** spend the credit on paid APIs through x402, inside budgets that smart contracts enforce. When the buyer pays, **lenders are repaid first**, and the seller keeps the remainder.
 
 Credit comes from lenders' own wallets through a redeployed [1inch Aqua](https://github.com/1inch/aqua) registry and a modified SwapVM router. The router adds one opcode, `ReceivableCredit`, which checks the receivable's on-chain state on every fill. Lender capital can only move against a confirmed receivable.
 
-Built for **ETHGlobal Mumbai**. Prize targets: Hedera *AI Agents That Pay (x402)* ([docs/HEDERA.md](docs/HEDERA.md)) and 1inch *Build an Aqua App* ([docs/1INCH.md](docs/1INCH.md)).
-
 > **Status:** a testnet prototype. This README describes the code on `main`. The contract addresses below are the testnet stack deployed on 2026-11-06, which prices credit with fixed lender tiers. Risk-priced credit is on `main` and tested, and its testnet redeploy is scripted but has not run yet (see [deployments/testnet](deployments/testnet)). Amounts are small, keys are demo keys, and some limits are documented in [Known limitations](#known-limitations). Do not use it with real funds.
-
-## Prize tracks
-
-| Track | What we built for it | Headline evidence | Write-up |
-|---|---|---|---|
-| **Hedera: AI Agents That Pay (x402)** | Worker agents pay x402 endpoints in HTS USDC through the official facilitator, from 2-of-2 co-signed wallets, under budgets enforced by a contract. They also have HCS-14 identities, an HCS audit log, Hedera Schedule Service lifecycle calls and the Hedera Agent Kit. | Settled x402 payment [`0.0.9185802@1793985365.210563681`](https://hashscan.io/testnet/transaction/0.0.9185802@1793985365.210563681) | [docs/HEDERA.md](docs/HEDERA.md) |
-| **1inch: Build an Aqua App** | A receivable-backed credit line written as a SwapVM program on the official Aqua registry. It uses a new SwapVM instruction, `ReceivableCredit`, which checks the receivable's state and prices the seller from its on-chain score on every fill. The same lender balance also backs a constant-product base-yield strategy. | Aqua-funded [`openAndFund`](https://hashscan.io/testnet/transaction/0.0.7314364@1793982496.157443985) | [docs/1INCH.md](docs/1INCH.md) |
 
 ## Highlights
 
@@ -164,7 +140,7 @@ Built for **ETHGlobal Mumbai**. Prize targets: Hedera *AI Agents That Pay (x402)
 | **Lenders first** | `RepaymentRouter` is the payee of every invoice, so the buyer's money cannot reach the seller before lenders are paid. |
 | **No keeper bot** | The Hedera Schedule Service flips a receivable to overdue and then defaulted on time. |
 | **Auditable** | Every step is logged to a Hedera Consensus Service topic. Agents have HCS-14 identities and an on-chain KYA registry. |
-| **Agent-native** | 24 MCP tools behind OAuth 2.1. Claude Code, an Ollama agent, or scripted agents can drive the whole flow. |
+| **Agent-native** | 29 MCP tools behind OAuth 2.1. Claude Code, an Ollama agent, or scripted agents can drive the whole flow. |
 
 ## How it works
 
@@ -226,7 +202,7 @@ stateDiagram-v2
 ## Architecture
 
 <p align="center">
-  <img src="diagrams/casheth-architecture-hedera.png" alt="CashETH architecture: AI agents finance receivables on Hedera" width="100%">
+  <img src="diagrams/casheth-architecture-hedera.png" alt="Cash2ETH credit market: AI agents finance receivables on Hedera" width="100%">
 </p>
 
 The numbers on the arrows are the eight steps above. Source files for the diagram are in [diagrams/](diagrams/) (SVG and Excalidraw).
@@ -241,10 +217,12 @@ The numbers on the arrows are the eight steps above. Source files for the diagra
 | **Policy engine** | [packages/engine](packages/engine) | Credit score, spend policy, co-signer policy, event store. Pure functions. |
 | **Aqua tooling** | [packages/aqua](packages/aqua) | Strategy builder, ship and dock, discovery from logs, solver. |
 | **Auth server** | [apps/auth-server](apps/auth-server) | OAuth 2.1 server. Tokens are gated by on-chain KYA level. |
-| **MCP server** | [apps/mcp-server](apps/mcp-server) | 24 tools, the orchestrator, and the public read API. |
+| **MCP server** | [apps/mcp-server](apps/mcp-server) | 29 tools (including the officer's), the orchestrator, and the public read API. |
+| **Treasury** | [packages/treasury](packages/treasury) | Bloxchain `BasicAccount` provisioning, guard and role setup, top-up requests and meta-transactions. |
+| **Bridge** | [apps/bridge](apps/bridge) | Broadcasts signed meta-transactions on Base Sepolia and pays approved top-ups out on Hedera exactly once. |
 | **Merchant** | [apps/merchant](apps/merchant) | Our x402-paywalled `/research` endpoint. |
-| **Agents** | [agents/](agents), [seller-agent/](seller-agent), [wallet-mcp/](wallet-mcp) | Scripted agents, an Ollama LangGraph seller, and a local stdio wallet for Claude Code. |
-| **Frontend** | [frontend/](frontend) | Next.js landing page, docs, `/admin` console and a public `/dashboard`. |
+| **Agents** | [agents/](agents), [seller-agent/](seller-agent), [wallet-mcp/](wallet-mcp) | The Credit Officer, scripted agents, an Ollama LangGraph seller, and a local stdio wallet for Claude Code. |
+| **Frontend** | [frontend/](frontend) | Next.js landing page, docs, the owner's `/treasury` and `/officer` pages, an `/admin` console and a public `/dashboard`. |
 
 ### The modified SwapVM
 
@@ -307,8 +285,9 @@ payment  →  lenders, pro rata, until lenderDue is paid  →  remainder to the 
 
 ## Known limitations
 
-CashETH is a hackathon build. The main open items are:
+Cash2ETH is a hackathon build. The main open items are:
 
+- **Trusted bridge relayer.** Approved top-ups cross from Base Sepolia to Hedera through our relayer, not a trustless bridge. It pays once per event and never above the contract cap, but it is a trusted party.
 - **Push payments at repayment.** One lender or seller that dissociates USDC can make `repay` revert for everyone. A pull (claim) pattern would fix it.
 - **No exit after default.** `markDefaulted` freezes the facility but does not return undrawn USDC to lenders.
 - **Schedule horizon of about 55 days.** Longer-dated receivables get no automatic schedule, but the calls stay permissionless.
@@ -329,8 +308,8 @@ The full table, with rulings and rationale, is in [docs/SUBMISSION.md](docs/SUBM
 ### Install and build
 
 ```bash
-git clone --recurse-submodules https://github.com/Harshavardhan-28/CashETH-EthGlobal-Mumbai.git
-cd CashETH-EthGlobal-Mumbai
+git clone --recurse-submodules https://github.com/pankaj0695/Agentic-Markets-ETHGlobal.git
+cd Agentic-Markets-ETHGlobal
 
 cp .env.example .env        # operator, merchant, relay URL, USDC ids, facilitator
 pnpm install
@@ -384,17 +363,32 @@ Hedera testnet, chain id `296`. Everything reads [deployments/testnet/addresses.
 
 Headline transactions: the [Aqua-funded `openAndFund`](https://hashscan.io/testnet/transaction/0.0.7314364@1793982496.157443985) and the [settled x402 payment](https://hashscan.io/testnet/transaction/0.0.9185802@1793985365.210563681). There is also a full lifecycle driven by Claude Code as the seller agent: [funding](https://hashscan.io/testnet/transaction/0xd04beb759bdf890a4968be001705b71fca9e1950cc20be9d9b1d9ed38efc04df), [x402 purchase](https://hashscan.io/testnet/transaction/0.0.9185802@1794005127.517122456) and [repayment, lenders first](https://hashscan.io/testnet/transaction/0x21e99be537f5673a192c6be9236aa533c699825dd4c223d161cdaab50d03c92c). Every transaction is listed in [docs/EVIDENCE.md](docs/EVIDENCE.md), and `pnpm verify:evidence` checks the links against the mirror node.
 
+## Built on our earlier work
+
+Cash2ETH is a new project. Its credit market comes from **CashETH**, the codebase our team built in November 2026, imported as one commit: [`78fe205`](https://github.com/pankaj0695/Agentic-Markets-ETHGlobal/commit/78fe205c8bf97051bcdb3a6ea713ac2cc65ef02a). Everything after that commit is Cash2ETH. The imported parts keep working unchanged: receivables, risk-priced credit, Aqua strategies, x402 spending, 2-of-2 spend wallets, HSS schedules and the HCS audit log. **No Hedera contract was redeployed.**
+
+| Area | Imported (CashETH) | New in Cash2ETH | Where |
+|---|---|---|---|
+| Lender decisions | A person picks risk levels by hand (`fund_agents`) | A Credit Officer agent decides lending offers, withdrawals, overdue marks, holds and top-ups inside a written mandate | `agents/src/officer/*` (new), `pnpm officer` |
+| Guardrails | Spend policy and the 2-of-2 co-signer for worker payments | `officerPolicy`: deterministic mandate check for every officer action; **facility holds** that block new spend reservations | `packages/engine/src/officerPolicy.ts`, `holds.ts` (new), `spendPolicy.ts` (changed) |
+| MCP server | 24 tools, read API | Tools `place_hold`, `release_hold`, `mark_overdue`, `get_officer_context`, `record_officer_decision`. Reads `GET /officer/decisions`, `/holds`, `/treasury`. `POST /operator/events` for the bridge | `apps/mcp-server/src/orchestrator/risk.ts`, `operator.ts` (new), `server.ts`, `tools.ts` (changed) |
+| Market data | None | The officer buys `/price-feed` over x402 from its own Hedera account, under a daily budget | `agents/src/officer/data.ts` |
+| Treasury | Lender money sits in the lender's Hedera wallet | Reserve in a Bloxchain `BasicAccount` on Base Sepolia: owner (passkey), officer, broadcaster and recovery roles, whitelists, time-locked reviewed path | `packages/treasury` (`@casheth/treasury`, new) |
+| Contracts | Hedera stack only | `Cash2EthTopUp` on Base Sepolia: instant and daily caps, a reviewed cap, a fixed Hedera recipient, single-use refs | `contracts/src/treasury/Cash2EthTopUp.sol`, `contracts/script/DeployTopUp.s.sol` (new) |
+| Cross-chain | None | Bridge relayer: broadcasts owner- and officer-signed meta-transactions it is allowed to submit, watches `TopUp`, pays out on Hedera exactly once (`c2e:<ref>` memo) | `apps/bridge` (`@casheth/bridge`, new); `packages/hedera` transfer memo + mirror lookup (changed) |
+| Owner UI | Operator console and public dashboard | Passkey vault (WebAuthn PRF → AES-GCM), `/treasury` approvals, `/officer` decision feed | `frontend/src/lib/passkey`, `frontend/src/lib/treasury`, `frontend/src/app/{treasury,officer}` (new) |
+
 ## Documentation
 
 | Document | What it covers |
 |---|---|
-| [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md) | Cash2ETH: how the Credit Officer decides, its policy and guardrails, the audit trail. |
-| [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md) | Cash2ETH: the governed treasury on Base Sepolia, roles and grants, setup, explorer evidence. |
+| [docs/CREDIT_OFFICER.md](docs/CREDIT_OFFICER.md) | How the Credit Officer decides, its policy and guardrails, the audit trail. |
+| [docs/BLOXCHAIN.md](docs/BLOXCHAIN.md) | The governed treasury on Base Sepolia, roles and grants, setup, explorer evidence. |
 | [FEEDBACK.md](FEEDBACK.md) | Builder feedback for Bloxchain. |
-| [docs/HEDERA.md](docs/HEDERA.md) | The Hedera x402 track: requirements and extra points with evidence, the payment flow, the Hedera services we use, spending controls. |
-| [docs/1INCH.md](docs/1INCH.md) | The 1inch Aqua track: the DeFi position, the modified SwapVM and its opcode, risk pricing, on-chain fills, tests. |
-| [docs/SUBMISSION.md](docs/SUBMISSION.md) | The full hackathon record (a snapshot from before risk pricing): every contract, evidence tables, hardening and limitations. |
-| [docs/API.md](docs/API.md) | The 24 MCP tools, error codes and the read API contract. |
+| [docs/HEDERA.md](docs/HEDERA.md) | How the credit market uses Hedera: the x402 payment flow, the Hedera services, spending controls, with evidence. |
+| [docs/1INCH.md](docs/1INCH.md) | The Aqua credit strategies: the DeFi position, the modified SwapVM and its opcode, risk pricing, on-chain fills, tests. |
+| [docs/SUBMISSION.md](docs/SUBMISSION.md) | The record of the earlier CashETH build (a snapshot from before risk pricing): every contract, evidence tables, hardening and limitations. |
+| [docs/API.md](docs/API.md) | The MCP tools, error codes and the read API contract. |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | Every on-chain action with its HashScan link. |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | How to check the evidence yourself. |
 | [docs/PITCH.md](docs/PITCH.md), [docs/FEEDBACK.md](docs/FEEDBACK.md) | Pitch outline and user feedback log. |
@@ -417,7 +411,7 @@ Headline transactions: the [Aqua-funded `openAndFund`](https://hashscan.io/testn
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It covers setup, conventions, testing, and the testnet rules that keep the demo accounts safe.
 
-Found something unclear or broken? [Open a feedback issue](https://github.com/Harshavardhan-28/CashETH-EthGlobal-Mumbai/issues/new?template=feedback.yml).
+Found something unclear or broken? [Open a feedback issue](https://github.com/pankaj0695/Agentic-Markets-ETHGlobal/issues/new?template=feedback.yml).
 
 ## License and attribution
 
@@ -427,4 +421,4 @@ Found something unclear or broken? [Open a feedback issue](https://github.com/Ha
 - The Aqua registry is deployed unmodified. It is `LicenseRef-Degensoft-Aqua-Source-1.1` (source-available) and is redeployed on testnet only.
 - Full notices: [LICENSE-THIRD-PARTY.md](LICENSE-THIRD-PARTY.md).
 
-This repository does not yet include a license file for CashETH's own code. Until one is added, treat the code as all rights reserved by its authors.
+This repository does not yet include a license file for this project's own code. Until one is added, treat the code as all rights reserved by its authors.
